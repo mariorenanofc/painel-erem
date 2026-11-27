@@ -123,23 +123,29 @@ Plano estruturante para preparar o TrilhaTech para o encerramento do ciclo 2026 
   - [x] Separar em `src/utils/badges.ts` e `BadgesGallery.tsx` as **Badges Permanentes** (*"🎓 Veterano TrilhaTech"*, *"📜 Certificado Oficial PFT"*, *"🏅 Veterano de Temporada"*) das **Badges Sazonais**.
   - [x] Garantir que `Veterano` preserve todas as conquistas visíveis no perfil e no Hall da Fama, sem disparar resgate duplicado de XP.
 
-- [ ] **Etapa 8.3: Motor Seguro de Virada Anual (`encerrar_ciclo` + Arquivamento `anoLetivo`)**
-  - [ ] Atualizar `encerrar_ciclo` em `action-proxy/route.ts` para:
-    - Validar elegibilidade estrita: apenas inscritos no TrilhaTech e `Ativo` podem ser graduados como `Veterano` (congelando `memorialFormatura.xpFinal` e `nivelFinal` antes de zerar XP).
-    - Promover alunos do **1º Ano → 2º Ano** (`turmaTrilha: "Turma 2 - 2º Ano"`), preservando `certificados` e badges permanentes, salvando snapshot de 2026 em `historicoAnual` e zerando `xp`, `xpGasto`, `nivel` e badges sazonais.
-    - Arquivar atividades/módulos de 2026 com `anoLetivo: 2026` (impedindo que apareçam como missões pendentes em 2027, mas mantendo leitura histórica para quem cursou).
-    - Sincronizar/reconstruir `portal_views` e invalidar caches globais.
+- [x] **Etapa 8.3: Motor Seguro de Virada Anual (`encerrar_ciclo` + Arquivamento `anoLetivo`)**
+  - [x] Atualizado `encerrar_ciclo` em `action-proxy/route.ts` e `GodModeModal.tsx` para:
+    - Validar elegibilidade estrita: apenas inscritos no TrilhaTech e `Ativo` do 2º Ano são graduados como `Veterano` (congelando `memorialFormatura.xpFinal` e `nivelFinal` antes de zerar XP).
+    - Promover alunos continuantes do **1º Ano → 2º Ano** (`turmaTrilha: "Turma 2 - 2º Ano"`), preservando `certificados` e `badgesPermanentes` (`perm_pioneiro`), salvando snapshot em `historicoAnual` e zerando `xp`, `xpGasto`, `nivel` e `badgesResgatadas`.
+    - Arquivar atividades de 2026 com `anoLetivo: anoAtual, arquivadaCiclo: true` (ocultas por padrão para novas turmas, mas visíveis no histórico de quem cursou).
+    - Sincronizar `portal_views` em batches seguros (< 400 ops) e invalidar todos os caches globais.
 
-- [ ] **Etapa 8.4: Tratamento de Alunos Transferidos na Importação Anual (SAEPE / Sisacad)**
-  - [ ] Na rotina de importação/atualização anual de alunos da escola, detectar alunos ausentes da nova base (transferidos/egressos) para marcá-los com status `Transferido` sem apagar histórico.
+- [x] **Etapa 8.4: Tratamento de Alunos Transferidos na Importação Anual (SAEPE / Sisacad)**
+  - [x] Na rotina `sincronizar_alunos` (`action-proxy/route.ts`), detecta automaticamente alunos ausentes da nova base da escola e marca como `Transferido` (com `dataTransferencia`), preservando histórico e reativando se retornarem.
+  - [x] Adicionados filtros completos de status (`Ativo`, `Veterano`, `Reserva`, `Transferido`, `Desistente`) e `<TableSkeleton />` em `src/components/admin/AbaAlunos.tsx`.
 
-- [ ] **Etapa 8.5: Vitrine de Destaques da Turma 2026 na Landing Page**
-  - [ ] Adicionar seção na `LandingPage.tsx` consumindo `/api/alunos/veteranos` (já cacheada em RAM) para exibir os destaques formados de 2026 com link direto para o Hall da Fama.
+- [x] **Etapa 8.5: Vitrine de Destaques da Turma 2026 na Landing Page**
+  - [x] Adicionada seção *"Destaques do Hall da Fama"* na `LandingPage.tsx` consumindo `/api/alunos/veteranos` (cacheado em RAM, `+0 leituras`) com cards de formandos, selo honorífico e acesso direto ao `/hall-da-fama`.
+
+- [x] **Etapa 8.6: Importador Direto SAEPE (Sem Apps Script) + Regras Escolares (3º Ano / Repetentes / Transferidos)**
+  - [x] Atualizado `encerrar_ciclo` em `action-proxy/route.ts` para marcar alunos do **3º Ano** (não pertencentes ao TrilhaTech) como **`Egresso EM`** (concluintes do Ensino Médio).
+  - [x] Protegido `"sincronizar_alunos"` e `"importar_alunos_saepe"` em `ROTAS_PROTEGIDAS` do `action-proxy/route.ts`, com handler nativo `importar_alunos_saepe` (100% independente do Google Apps Script).
+  - [x] Criado [`ImportadorSaepeModal.tsx`](file:///c:/Users/Mario%20Renan/OneDrive/Área%20de%20Trabalho/painel-erem/src/components/admin/ImportadorSaepeModal.tsx) em `AbaAlunos.tsx` com pré-visualização instantânea classificando `Novos Alunos`, `Repetentes`, `Transferidos` e `Egressos EM`.
 
 ---
 
 ### ⏳ Onde Retomar na Próxima Sessão (Checklist de Continuidade)
-1. **Fase 8 — Etapa 8.1 (Governança de Status `Veterano`, `Reserva`, `Desistente`):**
-   - Blindar rotas de XP/economia e habilitar Modo Legado para Veteranos no Cockpit.
+1. **Curadoria & Formatura 2026:**
+   - Orientar os formandos a preencherem o Memorial no Perfil, revisar via `CuradoriaHallModal.tsx` e executar o encerramento anual ao término da última aula.
 2. **Refatoração Modular do Backend:**
    - Desmembrar gradualmente [`src/app/api/action-proxy/route.ts`](file:///c:/Users/Mario%20Renan/OneDrive/Área%20de%20Trabalho/painel-erem/src/app/api/action-proxy/route.ts) em handlers dedicados por domínio.

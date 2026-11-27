@@ -293,6 +293,8 @@ export interface AtividadeCacheItem {
   gabarito?: string;
   resolucaoTyping?: string;
   limiteTempoTyping?: number;
+  anoLetivo?: number;
+  arquivadaCiclo?: boolean;
 }
 
 export async function loadFirestoreCacheAtividades(
@@ -406,7 +408,9 @@ export async function refreshFirestoreCacheAtividades(dbAdmin: Firestore): Promi
         modulo: (data.modulo as string) || "Geral",
         gabarito: (data.gabarito as string) || "",
         resolucaoTyping: (data.resolucaoTyping as string) || "",
-        limiteTempoTyping: Number(data.limiteTempoTyping) || 0
+        limiteTempoTyping: Number(data.limiteTempoTyping) || 0,
+        anoLetivo: data.anoLetivo ? Number(data.anoLetivo) : undefined,
+        arquivadaCiclo: data.arquivadaCiclo === true
       });
     });
 

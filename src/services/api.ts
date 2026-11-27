@@ -1,4 +1,4 @@
-﻿import { AlunoRankingTutor } from "../types";
+import { AlunoRankingTutor } from "../types";
 
 /**
  * Função central de comunicação com o Google Apps Script.
@@ -419,6 +419,16 @@ export const apiTutor = {
 
   sincronizarAlunos: () =>
     fetchApi({ action: "sincronizar_alunos" }),
+
+  importarAlunosSaepe: (
+    alunos: Array<{ matricula: string; nome: string; turma: string; dataNasc?: string }>,
+    marcarAusentesTransferidos: boolean = true
+  ) =>
+    fetchApi({
+      action: "importar_alunos_saepe",
+      alunos,
+      marcarAusentesTransferidos,
+    }),
 
   atualizarSenhaAluno: (matricula: string, novaSenha: string) =>
     fetchApi({ action: "atualizar_senha_aluno", matricula, novaSenha }),

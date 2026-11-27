@@ -10,16 +10,37 @@ interface LandingPageProps {
   onLoginTutor: () => void;
 }
 
+interface DestaqueVeterano {
+  matricula: string;
+  nome: string;
+  avatarId?: string;
+  anoFormacao: number;
+  especialidadeOficial: string;
+  seloHonorifico?: string;
+  nivelFinal: string;
+  xpFinal: number;
+  totalAplausos: number;
+}
+
 type TabVitrine = "portal" | "arcade" | "tutor" | "certificados";
 
 export default function LandingPage({ onLoginTutor }: LandingPageProps) {
   const [montado, setMontado] = useState(false);
   const [tabAtiva, setTabAtiva] = useState<TabVitrine>("portal");
   const [pausarAutoPlay, setPausarAutoPlay] = useState(false);
+  const [destaquesHall, setDestaquesHall] = useState<DestaqueVeterano[]>([]);
   const progressoTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     setMontado(true);
+    fetch("/api/alunos/veteranos")
+      .then((res) => res.json())
+      .then((data: { status?: string; veteranos?: DestaqueVeterano[] }) => {
+        if (data.status === "sucesso" && Array.isArray(data.veteranos)) {
+          setDestaquesHall(data.veteranos.slice(0, 3));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   // Autoplay da vitrine interativa (troca suave a cada 6 segundos)
@@ -927,6 +948,91 @@ export default function LandingPage({ onLoginTutor }: LandingPageProps) {
               </div>
             </motion.div>
           </div>
+        </section>
+
+        {/* ─── 5.5. SEÇÃO: DESTAQUES DO HALL DA FAMA (TURMA FORMADA) ─── */}
+        <section className="mt-28 md:mt-36 w-full max-w-[1600px]">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+            <div>
+              <span className="inline-block text-[11px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full mb-3">
+                Santuário de Formandos
+              </span>
+              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-display font-black text-slate-900 dark:text-white leading-tight">
+                Destaques do Hall da Fama
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 mt-2 max-w-2xl">
+                Conheça os veteranos que concluíram a jornada do TrilhaTech com mérito, projetos reais e certificação oficial.
+              </p>
+            </div>
+            <a
+              href="/hall-da-fama"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-500/25 active:scale-95 transition-all shrink-0"
+            >
+              <span>🏆</span>
+              <span>Explorar Hall da Fama</span>
+              <span>→</span>
+            </a>
+          </div>
+
+          {destaquesHall.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {destaquesHall.map((vet) => (
+                <motion.a
+                  key={vet.matricula}
+                  href="/hall-da-fama"
+                  variants={scrollFadeIn}
+                  initial="hidden"
+                  whileInView="visible"
+                  viewport={{ once: true, amount: 0.2 }}
+                  className="group p-6 rounded-3xl bg-white/90 dark:bg-[#0e2442]/80 border border-slate-200 dark:border-white/10 hover:border-amber-400 dark:hover:border-amber-400/50 shadow-md hover:shadow-xl hover:-translate-y-1 active:scale-95 transition-all flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-4">
+                      <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                        🎓 Turma {vet.anoFormacao}
+                      </span>
+                      {vet.seloHonorifico && (
+                        <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg bg-orange-500/10 text-orange-600 dark:text-orange-300 border border-orange-500/20 truncate max-w-[160px]">
+                          🏅 {vet.seloHonorifico}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-3.5 mb-3">
+                      <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-white/10 flex items-center justify-center text-2xl shrink-0">
+                        {vet.avatarId && vet.avatarId !== "avatar-padrao" ? vet.avatarId : "👨‍💻"}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-display font-black text-slate-900 dark:text-white text-base truncate group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
+                          {vet.nome}
+                        </h3>
+                        <p className="text-xs font-bold text-slate-500 dark:text-slate-400 truncate">
+                          {vet.especialidadeOficial}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="pt-4 mt-3 border-t border-slate-200/70 dark:border-white/10 flex items-center justify-between text-xs font-bold">
+                    <span className="text-emerald-600 dark:text-emerald-400">
+                      ⭐ {vet.xpFinal.toLocaleString("pt-BR")} XP ({vet.nivelFinal})
+                    </span>
+                    <span className="text-slate-500 dark:text-slate-400">
+                      👏 {vet.totalAplausos}
+                    </span>
+                  </div>
+                </motion.a>
+              ))}
+            </div>
+          ) : (
+            <div className="p-8 sm:p-10 rounded-3xl bg-white/80 dark:bg-[#0e2442]/70 border border-slate-200 dark:border-white/10 text-center flex flex-col items-center justify-center gap-3 shadow-sm">
+              <span className="text-4xl">🏛️</span>
+              <h3 className="font-display font-black text-lg text-slate-800 dark:text-white">
+                Turma Formada em Preparação para o Hall da Fama
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-xl">
+                Os memoriais e projetos de conclusão da turma de 2026 estão sendo curados pelo tutor e aparecerão aqui automaticamente assim que publicados!
+              </p>
+            </div>
+          )}
         </section>
 
         {/* ─── 6. SEÇÃO: MISSÃO INSTITUCIONAL PANORÂMICA ─── */}

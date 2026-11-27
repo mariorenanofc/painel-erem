@@ -30,6 +30,8 @@ interface AtividadePortal {
   statusModulo: string;
   resolucaoTyping?: string;
   limiteTempoTyping?: number;
+  anoLetivo?: number;
+  arquivadaCiclo?: boolean;
 }
 
 interface AtividadeDoc {
@@ -52,6 +54,8 @@ interface AtividadeDoc {
   gabarito?: string;
   resolucaoTyping?: string;
   limiteTempoTyping?: number;
+  anoLetivo?: number;
+  arquivadaCiclo?: boolean;
 }
 
 interface PortalData {
@@ -71,6 +75,8 @@ interface PortalData {
   notificacoes: { id: string; mensagem: string; xp: number; tempo: number; tipo: string }[];
   extratoPix: { id: string; mensagem: string; xp: number; tempo: number; tipo: string }[];
   badgesResgatadas: string[];
+  badgesPermanentesSalvas?: string[];
+  historicoAnosCount?: number;
   taxaPresenca: number;
   stats: { xpDoado: number; xpRecebido: number; totalCheckins: number };
   progressoNivel?: {
@@ -164,6 +170,8 @@ export async function GET(request: Request) {
       notificacoes: [],
       extratoPix: [],
       badgesResgatadas: [],
+      badgesPermanentesSalvas: Array.isArray(aluno.badgesPermanentes) ? (aluno.badgesPermanentes as string[]) : [],
+      historicoAnosCount: Array.isArray(aluno.historicoAnual) ? aluno.historicoAnual.length : 0,
       taxaPresenca: 100,
       stats: { xpDoado: 0, xpRecebido: 0, totalCheckins: 0 }
     };
@@ -383,6 +391,8 @@ export async function GET(request: Request) {
     atividadesList.forEach((ativ) => {
       // Garantia de segurança: atividades em Rascunho jamais são exibidas no Portal do Aluno
       if (ativ.statusPublicacao && String(ativ.statusPublicacao).trim() !== "Publicada") return;
+      // Atividades de ciclos encerrados/arquivados aparecem apenas para alunos que possuem registro/entrega cursada
+      if (ativ.arquivadaCiclo === true && !entregasMap[ativ.id]) return;
 
       const turmaAlvo = ativ.turmaAlvo || "Todas";
 

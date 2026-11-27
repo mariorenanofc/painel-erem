@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { dbAdmin, registrarLogSeguranca } from "@/src/lib/firebaseAdmin";
 import { fetchSheetsQueued } from "@/src/lib/sheetsQueue";
-import { invalidatePortalCache, invalidateRankingCache, invalidateConfigCache, clearAllPortalCaches, refreshFirestoreCacheAtividades, loadFirestoreCacheAtividades, getNextAtividadeId, loadFirestoreConfiguracoes, getCachedAdminAlunos, setCachedAdminAlunos, invalidateAdminAlunosCache, getCachedAnalyticsGeral, setCachedAnalyticsGeral, getCachedClassDates, getAlunosAtivosSnapshot, refreshAlunosAtivosSnapshot, loadRegrasCiclos, invalidateRegrasCiclosCache } from "@/src/lib/cache";
+import { invalidatePortalCache, invalidateRankingCache, invalidateConfigCache, clearAllPortalCaches, refreshFirestoreCacheAtividades, loadFirestoreCacheAtividades, getNextAtividadeId, loadFirestoreConfiguracoes, getCachedAdminAlunos, setCachedAdminAlunos, invalidateAdminAlunosCache, getCachedAnalyticsGeral, setCachedAnalyticsGeral, getCachedClassDates, getAlunosAtivosSnapshot, refreshAlunosAtivosSnapshot, loadRegrasCiclos, invalidateRegrasCiclosCache, invalidateVeteranosCache } from "@/src/lib/cache";
 import { executarFechamentoCiclo, executarEstornoCiclo, verificarEFecharCiclosPendentes } from "@/src/lib/ciclosEngine";
 import { Transaction, FieldValue, FieldPath, QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { cookies } from "next/headers";
@@ -40,7 +40,8 @@ export async function POST(request: Request) {
       "mudar_status_trilhatech", "atualizar_senha_checkin", "toggle_modo_reposicao",
       "salvar_configuracoes", "sincronizar_configuracoes", "toggle_gabarito", "salvar_gabaritos_lote", "sincronizar_ava",
       "justificar_falta", "buscar_analytics_geral", "buscar_ficha_360", "listar_alunos_godmode", "buscar_alunos_admin",
-      "coroar_elite", "sortear_rifa", "atualizar_senha_aluno", "verificar_regras_fechamento", "encerrar_ciclo"
+      "coroar_elite", "sortear_rifa", "atualizar_senha_aluno", "verificar_regras_fechamento", "encerrar_ciclo",
+      "sincronizar_alunos", "importar_alunos_saepe"
     ];
 
     if (ROTAS_PROTEGIDAS.includes(requestAction)) {
@@ -129,6 +130,150 @@ export async function POST(request: Request) {
       }
     }
 
+    if (requestAction === "importar_alunos_saepe") {
+      interface AlunoSaepeEntrada {
+        matricula: string;
+        nome: string;
+        turma: string;
+        dataNasc?: string;
+      }
+
+      const listaEntrada = Array.isArray(payload.alunos) ? (payload.alunos as AlunoSaepeEntrada[]) : [];
+      const marcarAusentesTransferidos = payload.marcarAusentesTransferidos !== false;
+
+      if (listaEntrada.length === 0) {
+        return NextResponse.json({ status: "erro", mensagem: "Nenhum aluno válido recebido para importação." }, { status: 400 });
+      }
+
+      const currentAlunosSnap = await dbAdmin.collection("alunos").get();
+      const currentData: Record<string, FirebaseFirestore.DocumentData> = {};
+      currentAlunosSnap.forEach((doc) => {
+        currentData[doc.id] = doc.data();
+      });
+
+      const ops: Array<(b: FirebaseFirestore.WriteBatch) => void> = [];
+      const matriculasNaBase = new Set<string>();
+      let novos = 0;
+      let atualizados = 0;
+      let repetentesAjustados = 0;
+      let transferidos = 0;
+      let egressosEM = 0;
+      const agoraTs = Date.now();
+
+      for (const item of listaEntrada) {
+        const mat = String(item.matricula || "").replace(/\D/g, "").trim();
+        const nome = String(item.nome || "").trim().toUpperCase();
+        const turma = String(item.turma || "").trim();
+        const dataNasc = item.dataNasc ? String(item.dataNasc).trim() : "";
+
+        if (!mat || !nome || mat === "1234567") continue;
+        matriculasNaBase.add(mat);
+
+        const existing = currentData[mat];
+        const docRef = dbAdmin.collection("alunos").doc(mat);
+
+        if (!existing) {
+          novos++;
+          const novoPayload: Record<string, unknown> = {
+            matricula: mat,
+            nome,
+            turma: turma || "1º ANO",
+            statusTrilha: "Não Inscrito",
+            xp: 0,
+            xpGasto: 0,
+            nivel: "Iniciante",
+            pinPix: "erem" + mat.substring(0, 4),
+          };
+          if (dataNasc) novoPayload.dataNasc = dataNasc;
+          ops.push((b) => b.set(docRef, novoPayload, { merge: true }));
+        } else {
+          atualizados++;
+          const statusAtual = String(existing.statusTrilha || "").trim();
+          const statusLower = statusAtual.toLowerCase();
+          const turmaTrilhaAtual = String(existing.turmaTrilha || "");
+          const turmaLower = turma.toLowerCase();
+          const isSaepePrimeiroAno = turmaLower.includes("1º") || turmaLower.includes("1 ano") || turmaLower.startsWith("1");
+
+          const updatePayload: Record<string, unknown> = {
+            matricula: mat,
+            nome,
+            turma: turma || String(existing.turma || ""),
+          };
+          if (dataNasc) updatePayload.dataNasc = dataNasc;
+
+          // Detectar Repetente: sistema pré-promoveu para Turma 2, mas no SAEPE veio no 1º Ano
+          if (
+            isSaepePrimeiroAno &&
+            (turmaTrilhaAtual.includes("2º") || turmaTrilhaAtual.includes("2"))
+          ) {
+            updatePayload.turmaTrilha = "Turma 1 - 1º Ano";
+            repetentesAjustados++;
+          }
+
+          // Reativar apenas quem havia sido marcado como Transferido ou Egresso EM e retornou à escola
+          if (statusLower === "transferido" || statusLower === "egresso em") {
+            updatePayload.statusTrilha = turmaTrilhaAtual ? "Reserva" : "Não Inscrito";
+          }
+
+          ops.push((b) => b.set(docRef, updatePayload, { merge: true }));
+        }
+      }
+
+      if (marcarAusentesTransferidos) {
+        for (const mat of Object.keys(currentData)) {
+          if (mat === "1234567" || matriculasNaBase.has(mat)) continue;
+          const existing = currentData[mat];
+          const statusLower = String(existing.statusTrilha || "").trim().toLowerCase();
+
+          // Preserva Veteranos formados no TrilhaTech, Egressos do EM e quem já é Transferido
+          if (statusLower === "veterano" || statusLower === "egresso em" || statusLower === "transferido") {
+            continue;
+          }
+
+          const turmaExistente = String(existing.turma || "").toLowerCase();
+          const isTerceiroAno =
+            turmaExistente.includes("3º") ||
+            turmaExistente.includes("3 ano") ||
+            turmaExistente.includes("terceiro");
+
+          const docRef = dbAdmin.collection("alunos").doc(mat);
+          if (isTerceiroAno) {
+            egressosEM++;
+            ops.push((b) =>
+              b.update(docRef, {
+                statusTrilha: "Egresso EM",
+                dataEgresso: agoraTs,
+              })
+            );
+          } else {
+            transferidos++;
+            ops.push((b) =>
+              b.update(docRef, {
+                statusTrilha: "Transferido",
+                dataTransferencia: agoraTs,
+              })
+            );
+          }
+        }
+      }
+
+      for (let i = 0; i < ops.length; i += 400) {
+        const batch = dbAdmin.batch();
+        ops.slice(i, i + 400).forEach((fn) => fn(batch));
+        await batch.commit();
+      }
+
+      clearAllPortalCaches();
+      invalidateAdminAlunosCache();
+      await refreshAlunosAtivosSnapshot(dbAdmin);
+
+      return NextResponse.json({
+        status: "sucesso",
+        resumo: { novos, atualizados, repetentesAjustados, transferidos, egressosEM },
+        mensagem: `Importação SAEPE concluída! ${novos} novo(s), ${atualizados} atualizado(s), ${repetentesAjustados} repetente(s) ajustado(s), ${transferidos} transferido(s) e ${egressosEM} egresso(s) EM.`,
+      });
+    }
+
     if (requestAction === "sincronizar_alunos") {
       const sheetsResponse = await fetchSheetsQueued(GOOGLE_API_URL, { action: "listar_alunos_godmode" });
       const resultSyncText = await sheetsResponse.text();
@@ -149,14 +294,12 @@ export async function POST(request: Request) {
       }
 
       if (resultSync.status === "sucesso" && resultSync.alunos) {
-        const batch = dbAdmin.batch();
         const alunosList = resultSync.alunos;
 
         // Map de XP vindo do Ranking ou Analytics
         const xpMap: Record<string, { xp: number, nivel: string }> = {};
 
         if (rankingSync.status === "sucesso") {
-          // O Google Script pode retornar como ranking ou listaAlunos dependendo da versão
           const arrayRanking = rankingSync.ranking || rankingSync.listaAlunos;
           if (arrayRanking && Array.isArray(arrayRanking)) {
             arrayRanking.forEach((a) => {
@@ -173,9 +316,15 @@ export async function POST(request: Request) {
         const currentData: Record<string, FirebaseFirestore.DocumentData> = {};
         currentAlunosSnap.forEach(doc => { currentData[doc.id] = doc.data(); });
 
+        const ops: Array<(b: FirebaseFirestore.WriteBatch) => void> = [];
+        const matriculasNaPlanilha = new Set<string>();
+        let atualizadosCount = 0;
+        let transferidosCount = 0;
+
         for (const aluno of alunosList) {
           const mat = String(aluno.matricula).trim();
           if (!mat) continue;
+          matriculasNaPlanilha.add(mat);
 
           const extra = xpMap[mat] || { xp: 0, nivel: "Iniciante" };
           const existing = currentData[mat] || {};
@@ -185,6 +334,11 @@ export async function POST(request: Request) {
             nome: aluno.nome || existing.nome || "",
             turma: aluno.turma || existing.turma || ""
           };
+
+          // Se aluno estava marcado como Transferido e retornou na lista atualizada, reativa para Reserva/Ativo
+          if (String(existing.statusTrilha || "").toLowerCase() === "transferido") {
+            updatePayload.statusTrilha = "Reserva";
+          }
 
           // Se a planilha tiver mais XP que o Firestore (ex: carga inicial), atualizamos
           if (extra.xp > Number(existing.xp || 0)) {
@@ -198,11 +352,42 @@ export async function POST(request: Request) {
           }
 
           const docRef = dbAdmin.collection("alunos").doc(mat);
-          batch.set(docRef, updatePayload, { merge: true });
+          ops.push((b) => b.set(docRef, updatePayload, { merge: true }));
+          atualizadosCount++;
         }
-        await batch.commit();
+
+        // Etapa 8.4: Detectar alunos ausentes da lista atualizada da escola (Transferidos)
+        const agoraTs = Date.now();
+        for (const mat of Object.keys(currentData)) {
+          if (mat === "1234567" || matriculasNaPlanilha.has(mat)) continue;
+          const existing = currentData[mat];
+          const statusLower = String(existing.statusTrilha || "").trim().toLowerCase();
+          // Nunca altera Veterano formado ou quem já está Transferido
+          if (statusLower === "veterano" || statusLower === "transferido") continue;
+
+          const docRef = dbAdmin.collection("alunos").doc(mat);
+          ops.push((b) =>
+            b.update(docRef, {
+              statusTrilha: "Transferido",
+              dataTransferencia: agoraTs,
+            })
+          );
+          transferidosCount++;
+        }
+
+        for (let i = 0; i < ops.length; i += 400) {
+          const batch = dbAdmin.batch();
+          ops.slice(i, i + 400).forEach((fn) => fn(batch));
+          await batch.commit();
+        }
+
         clearAllPortalCaches();
-        return NextResponse.json({ status: "sucesso", mensagem: "Alunos e XP sincronizados com a planilha." });
+        invalidateAdminAlunosCache();
+        await refreshAlunosAtivosSnapshot(dbAdmin);
+        return NextResponse.json({
+          status: "sucesso",
+          mensagem: `Sincronização concluída! ${atualizadosCount} aluno(s) atualizados e ${transferidosCount} marcado(s) como Transferido(s).`
+        });
       } else {
         return NextResponse.json({ status: "erro", mensagem: "Falha ao obter alunos da planilha." }, { status: 500 });
       }
@@ -298,7 +483,9 @@ export async function POST(request: Request) {
         alunos = snapAlunos.map((a) => ({
           matricula: a.matricula as string,
           nome: (a.nome as string) || `Aluno ${a.matricula}`,
-          turma: (a.turmaTrilha as string) || (a.turma as string) || ""
+          turma: (a.turmaTrilha as string) || (a.turma as string) || "",
+          turmaTrilha: (a.turmaTrilha as string) || "",
+          statusTrilha: (a.statusTrilha as string) || "Ativo"
         }));
       } else {
         const snapshot = await dbAdmin.collection("alunos").where("statusTrilha", "in", ["ativo", "Ativo"]).get();
@@ -307,7 +494,9 @@ export async function POST(request: Request) {
           return {
             matricula: doc.id,
             nome: data.nome || `Aluno ${doc.id}`,
-            turma: data.turmaTrilha || data.turma || ""
+            turma: data.turmaTrilha || data.turma || "",
+            turmaTrilha: data.turmaTrilha || "",
+            statusTrilha: data.statusTrilha || "Ativo"
           };
         });
       }
@@ -1140,43 +1329,186 @@ export async function POST(request: Request) {
       if (senhaFornecida !== TUTOR_PASS && payload.token !== TUTOR_PASS) {
         result = { status: "erro", mensagem: "Senha de segurança incorreta." };
       } else {
-        const formandos = Array.isArray(payload.formandos) ? payload.formandos : [];
-
+        const formandos = Array.isArray(payload.formandos) ? (payload.formandos as string[]) : [];
         const anoAtual = new Date().getFullYear();
-        const batch = dbAdmin.batch();
+        const agoraTs = Date.now();
 
-        // Busca apenas os ativos
-        const snapAlunos = await dbAdmin.collection("alunos").where("statusTrilha", "in", ["ativo", "Ativo"]).get();
+        // Helper para commit seguro respeitando o limite de 500 ops/batch do Firestore
+        const ops: Array<(batch: FirebaseFirestore.WriteBatch) => void> = [];
+
+        // 1. Buscar alunos ativos e em reserva para virada de ano
+        const snapAlunos = await dbAdmin
+          .collection("alunos")
+          .where("statusTrilha", "in", ["ativo", "Ativo", "reserva", "Reserva"])
+          .get();
+
+        let totalVeteranos = 0;
+        let totalPromovidos = 0;
 
         snapAlunos.forEach((doc: QueryDocumentSnapshot) => {
           const data = doc.data();
           const mat = doc.id;
+          const statusAtualLower = String(data.statusTrilha || "").trim().toLowerCase();
+          const isAtivo = statusAtualLower === "ativo";
+          const xpAtual = Number(data.xp) || 0;
+          const nivelAtual = String(data.nivel || "Iniciante");
 
           // Snapshot do XP do ano
           const historicoItem = {
             ano: anoAtual,
-            xp: Number(data.xp) || 0,
-            nivel: data.nivel || "Iniciante"
+            xp: xpAtual,
+            nivel: nivelAtual,
           };
 
-          const isFormando = formandos.includes(mat);
+          // Elegibilidade estrita: APENAS inscritos ativos podem virar Veteranos
+          const isFormando = isAtivo && formandos.includes(mat);
 
-          batch.update(doc.ref, {
-            historicoAnual: FieldValue.arrayUnion(historicoItem),
-            xp: 0,
-            xpGasto: 0, // Opcional, mas geralmente zera pra recomeçar a economia
-            nivel: "Iniciante",
-            statusTrilha: isFormando ? "Veterano" : "Ativo"
-          });
+          if (isFormando) {
+            totalVeteranos++;
+            const memorialAtual = (data.memorialFormatura as Record<string, unknown> | undefined) || {};
+            const memorialCongelado = {
+              ...memorialAtual,
+              anoFormacao: Number(memorialAtual.anoFormacao) || anoAtual,
+              xpFinal: Number(memorialAtual.xpFinal) > 0 ? Number(memorialAtual.xpFinal) : xpAtual,
+              nivelFinal: String(memorialAtual.nivelFinal || nivelAtual),
+              dataGraduacao: Number(memorialAtual.dataGraduacao) || agoraTs,
+            };
+
+            ops.push((b) => {
+              b.update(doc.ref, {
+                historicoAnual: FieldValue.arrayUnion(historicoItem),
+                memorialFormatura: memorialCongelado,
+                badgesPermanentes: FieldValue.arrayUnion("perm_veterano"),
+                xp: 0,
+                xpGasto: 0,
+                nivel: "Iniciante",
+                statusTrilha: "Veterano",
+              });
+              b.set(
+                dbAdmin.collection("portal_views").doc(mat),
+                {
+                  xpTotal: 0,
+                  xpGasto: 0,
+                  saldoCarteira: 0,
+                  nivel: "Iniciante",
+                  statusTrilha: "Veterano",
+                  badgesPermanentes: FieldValue.arrayUnion("perm_veterano"),
+                  lastUpdated: agoraTs,
+                },
+                { merge: true }
+              );
+            });
+          } else {
+            // Continuante (1º Ano → 2º Ano): promove turma, zera XP e badges sazonais, mantém certificados e badge permanente
+            const turmaTrilhaAtual = String(data.turmaTrilha || data.turma || "");
+            const turmaGeralAtual = String(data.turma || "");
+            const isPrimeiroAno =
+              turmaTrilhaAtual.includes("1º") ||
+              turmaTrilhaAtual.includes("1 ANO") ||
+              turmaGeralAtual.includes("1º");
+
+            const novaTurmaTrilha = isPrimeiroAno ? "Turma 2 - 2º Ano" : turmaTrilhaAtual;
+            const novaTurmaGeral = turmaGeralAtual.includes("1º")
+              ? turmaGeralAtual.replace(/1º/g, "2º")
+              : turmaGeralAtual;
+
+            if (isPrimeiroAno) totalPromovidos++;
+
+            ops.push((b) => {
+              b.update(doc.ref, {
+                historicoAnual: FieldValue.arrayUnion(historicoItem),
+                badgesPermanentes: FieldValue.arrayUnion("perm_pioneiro"),
+                badgesResgatadas: [],
+                turmaTrilha: novaTurmaTrilha,
+                turma: novaTurmaGeral,
+                xp: 0,
+                xpGasto: 0,
+                nivel: "Iniciante",
+                statusTrilha: isAtivo ? "Ativo" : String(data.statusTrilha || "Reserva"),
+              });
+              b.set(
+                dbAdmin.collection("portal_views").doc(mat),
+                {
+                  xpTotal: 0,
+                  xpGasto: 0,
+                  saldoCarteira: 0,
+                  nivel: "Iniciante",
+                  turma: novaTurmaGeral,
+                  badgesResgatadas: [],
+                  badgesPermanentes: FieldValue.arrayUnion("perm_pioneiro"),
+                  lastUpdated: agoraTs,
+                },
+                { merge: true }
+              );
+            });
+          }
         });
 
-        await batch.commit();
+        // 1.5. Marcar alunos do 3º Ano escolar (que não são Veteranos do TrilhaTech) como Egresso EM
+        const snapTerceiro = await dbAdmin
+          .collection("alunos")
+          .where("statusTrilha", "in", ["Não Inscrito", "nao inscrito", "Desistente", "desistente", "Inativo", "inativo"])
+          .get();
+
+        let totalEgressosEM = 0;
+        snapTerceiro.forEach((doc: QueryDocumentSnapshot) => {
+          const d = doc.data();
+          const tLower = String(d.turma || "").toLowerCase();
+          if (tLower.includes("3º") || tLower.includes("3 ano") || tLower.includes("terceiro")) {
+            totalEgressosEM++;
+            ops.push((b) =>
+              b.update(doc.ref, {
+                statusTrilha: "Egresso EM",
+                dataEgresso: agoraTs,
+              })
+            );
+          }
+        });
+
+        // 2. Arquivar atividades do ano letivo encerrado (mantém histórico para quem cursou, oculta para novas turmas)
+        const snapAtivs = await dbAdmin.collection("atividades").get();
+        snapAtivs.forEach((ativDoc: QueryDocumentSnapshot) => {
+          const aData = ativDoc.data();
+          if (aData.arquivadaCiclo !== true) {
+            ops.push((b) => {
+              b.update(ativDoc.ref, {
+                anoLetivo: Number(aData.anoLetivo) || anoAtual,
+                arquivadaCiclo: true,
+              });
+            });
+          }
+        });
+
+        // Executar todas as operações em lotes seguros de até 400 escritas
+        for (let i = 0; i < ops.length; i += 400) {
+          const batch = dbAdmin.batch();
+          const slice = ops.slice(i, i + 400);
+          slice.forEach((fn) => fn(batch));
+          await batch.commit();
+        }
+
+        // Atualizar ano letivo oficial nas configurações
+        await dbAdmin.collection("configuracoes").doc("geral").set(
+          {
+            ANO_LETIVO_ATUAL: anoAtual + 1,
+          },
+          { merge: true }
+        );
+
         clearAllPortalCaches();
         invalidateRankingCache();
         invalidateAdminAlunosCache();
-        await refreshAlunosAtivosSnapshot(dbAdmin);
+        invalidateVeteranosCache();
+        invalidateConfigCache();
+        await Promise.all([
+          refreshAlunosAtivosSnapshot(dbAdmin),
+          refreshFirestoreCacheAtividades(dbAdmin),
+        ]);
 
-        result = { status: "sucesso", mensagem: "Ciclo Letivo encerrado com sucesso! XP zerado e veteranos formados." };
+        result = {
+          status: "sucesso",
+          mensagem: `Ciclo Letivo ${anoAtual} encerrado! ${totalVeteranos} veterano(s) graduado(s), ${totalPromovidos} aluno(s) promovido(s) ao 2º Ano e atividades arquivadas.`,
+        };
       }
     } else if (["avaliar_entrega", "reverter_entrega", "excluir_entrega", "injetar_xp_manual", "atualizar_senha_checkin", "toggle_modo_reposicao", "salvar_configuracoes", "toggle_gabarito", "salvar_gabaritos_lote", "justificar_falta", "resgatar_badge", "resgatar_aniversario", "confirmar_whatsapp", "cadastrar_aluno", "salvar_aluno", "inscrever_trilhatech", "mudar_status_trilhatech", "atualizar_contatos_aluno", "excluir_dia_letivo", "salvar_regras_ciclos", "buscar_regras_ciclos", "fechar_ciclo_manual", "estornar_ciclo", "listar_historico_ciclos"].includes(requestAction)) {
       // FASE 4: Bypass total da planilha para escritas lentas. 

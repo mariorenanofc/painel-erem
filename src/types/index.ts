@@ -391,6 +391,8 @@ export interface AlunoGodMode {
   matricula: string;
   nome: string;
   turma: string;
+  turmaTrilha?: string;
+  statusTrilha?: string;
 }
 
 export interface GodModeModalProps {

@@ -83,6 +83,8 @@ export default function PortalDashboard() {
   const [nomeProjeto, setNomeProjeto] = useState("Portal Educacional");
   const [carregandoPortal, setCarregandoPortal] = useState(true);
   const [statusTrilhaAtual, setStatusTrilhaAtual] = useState<string>("Ativo");
+  const [badgesPermanentesSalvas, setBadgesPermanentesSalvas] = useState<string[]>([]);
+  const [historicoAnosCount, setHistoricoAnosCount] = useState<number>(0);
   const [atividades, setAtividades] = useState<Atividade[]>([]);
 
   const [cursoSelecionado, setCursoSelecionado] = useState<string | null>(null);
@@ -199,6 +201,12 @@ export default function PortalDashboard() {
         setAtividades(data.atividades);
         setNotificacoes(data.notificacoes || []);
         setBadgesResgatadas(data.badgesResgatadas || []);
+        if (Array.isArray(data.badgesPermanentesSalvas)) {
+          setBadgesPermanentesSalvas(data.badgesPermanentesSalvas);
+        }
+        if (typeof data.historicoAnosCount === "number") {
+          setHistoricoAnosCount(data.historicoAnosCount);
+        }
         if (data.stats) setEstatisticas(data.stats);
         if (data.aniversario) {
           const resgatado = Boolean(data.aniversario.jaResgatado);
@@ -306,6 +314,8 @@ export default function PortalDashboard() {
       totalCurtidas: curtidasSistema,
       statusTrilha: statusTrilhaAtual || aluno.statusTrilha,
       certificadosCount: certificados.length,
+      historicoAnosCount,
+      badgesPermanentesSalvas,
     };
     const badgesAtuais = calcularBadges(dadosBadges);
     const badgesDesbloqueadas = badgesAtuais.filter((b) => b.desbloqueada);
@@ -1876,6 +1886,8 @@ export default function PortalDashboard() {
             totalCurtidas: curtidasSistema,
             statusTrilha: statusTrilhaAtual || aluno.statusTrilha,
             certificadosCount: certificados.length,
+            historicoAnosCount,
+            badgesPermanentesSalvas,
           }}
         />
       )}

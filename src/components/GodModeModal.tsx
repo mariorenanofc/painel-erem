@@ -172,12 +172,23 @@ export default function GodModeModal({
 
     setFechandoCiclo(true);
     try {
-      // Os formandos são apenas os alunos do 2º Ano que terminaram como Ativos no TrilhaTech
-      const formandos = alunos.filter(a =>
-        (a.turma.includes("2º") || a.turma.includes("2") || a.turma.toLowerCase().includes("segundo"))
-      ).map(a => a.matricula);
+      // Os formandos são APENAS os alunos do 2º Ano que terminaram como Ativos no TrilhaTech
+      const formandos = alunos
+        .filter((a) => {
+          const turmaRef = String(a.turmaTrilha || a.turma || "").toLowerCase();
+          const isSegundoAno = turmaRef.includes("2º") || turmaRef.includes("2") || turmaRef.includes("segundo");
+          const isAtivo = String(a.statusTrilha || "").trim().toLowerCase() === "ativo";
+          return isSegundoAno && isAtivo;
+        })
+        .map((a) => a.matricula);
 
-      const continuantes = alunos.filter(a => !formandos.includes(a.matricula)).map(a => a.matricula);
+      const continuantes = alunos
+        .filter((a) => {
+          if (formandos.includes(a.matricula)) return false;
+          const st = String(a.statusTrilha || "").trim().toLowerCase();
+          return st === "ativo" || st === "reserva";
+        })
+        .map((a) => a.matricula);
 
       const res = await apiTutor.encerrarCiclo(senhaFechamento, formandos, continuantes);
       if (res.status === "sucesso") {

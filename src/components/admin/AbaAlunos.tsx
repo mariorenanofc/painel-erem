@@ -3,6 +3,8 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useToast } from "@/src/contexts/ToastContext";
 import { apiTutor } from "@/src/services/api";
+import { TableSkeleton } from "@/src/components/Skeletons";
+import ImportadorSaepeModal from "./ImportadorSaepeModal";
 
 type AlunoAdmin = {
   matricula: string;
@@ -28,6 +30,7 @@ export default function AbaAlunos() {
   const [enviandoXp, setEnviandoXp] = useState(false);
   const [filtroTurma, setFiltroTurma] = useState("Todas");
   const [filtroStatus, setFiltroStatus] = useState("Todos");
+  const [modalSaepeAberto, setModalSaepeAberto] = useState(false);
 
   const carregarAlunos = useCallback(async () => {
     setCarregando(true);
@@ -60,9 +63,17 @@ export default function AbaAlunos() {
                          a.turma.toLowerCase().includes(busca.toLowerCase());
       
       const matchTurma = filtroTurma === "Todas" || a.turma === filtroTurma;
-      const matchStatus = filtroStatus === "Todos" || 
-                          (filtroStatus === "Ativo" && (a.statusTrilha === "ativo" || a.statusTrilha === "Ativo")) ||
-                          (filtroStatus === "Inativo" && (a.statusTrilha !== "ativo" && a.statusTrilha !== "Ativo"));
+      const stLower = String(a.statusTrilha || "").trim().toLowerCase();
+      const matchStatus =
+        filtroStatus === "Todos" ||
+        (filtroStatus === "Ativo" && stLower === "ativo") ||
+        (filtroStatus === "Veterano" && stLower === "veterano") ||
+        (filtroStatus === "Reserva" && stLower.includes("reserva")) ||
+        (filtroStatus === "Desistente" && stLower === "desistente") ||
+        (filtroStatus === "Transferido" && stLower === "transferido") ||
+        (filtroStatus === "Egresso EM" && stLower === "egresso em") ||
+        (filtroStatus === "Não Inscrito" && (stLower === "não inscrito" || stLower === "nao inscrito" || stLower === "")) ||
+        (filtroStatus === "Inativo" && stLower !== "ativo");
 
       return matchBusca && matchTurma && matchStatus;
     });
@@ -172,11 +183,17 @@ export default function AbaAlunos() {
           <h3 className="text-xl font-black text-slate-800 dark:text-white font-display">
             👥 Gestão de Alunos ({alunosFiltrados.length})
           </h3>
-          <div className="flex gap-3 w-full md:w-auto">
-            <button onClick={sincronizarPlanilha} className="text-xs font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-400 px-4 py-2 rounded-lg hover:bg-indigo-200 transition-colors">
+          <div className="flex flex-wrap gap-2 w-full md:w-auto">
+            <button
+              onClick={() => setModalSaepeAberto(true)}
+              className="cursor-pointer text-xs font-black bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white px-4 py-2 rounded-lg shadow-md active:scale-95 transition-all"
+            >
+              📥 Importar SAEPE / CSV
+            </button>
+            <button onClick={sincronizarPlanilha} className="cursor-pointer text-xs font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-400 px-4 py-2 rounded-lg hover:bg-indigo-200 active:scale-95 transition-all">
               ☁️ Importar Planilha
             </button>
-            <button onClick={carregarAlunos} className="text-xs font-bold bg-slate-200 dark:bg-slate-800 px-4 py-2 rounded-lg">
+            <button onClick={carregarAlunos} className="cursor-pointer text-xs font-bold bg-slate-200 dark:bg-slate-800 px-4 py-2 rounded-lg active:scale-95 transition-all">
               🔄 Atualizar
             </button>
           </div>
@@ -208,15 +225,19 @@ export default function AbaAlunos() {
           >
             <option value="Todos">Todos os Status</option>
             <option value="Ativo">Apenas Ativos</option>
-            <option value="Inativo">Apenas Inativos</option>
+            <option value="Veterano">Veteranos Formados</option>
+            <option value="Reserva">Cadastro Reserva</option>
+            <option value="Transferido">Transferidos da Escola</option>
+            <option value="Egresso EM">Egressos 3º Ano (EM)</option>
+            <option value="Não Inscrito">Não Inscritos</option>
+            <option value="Desistente">Desistentes</option>
+            <option value="Inativo">Todos Inativos</option>
           </select>
         </div>
       </div>
 
       {carregando ? (
-        <div className="flex justify-center py-20">
-          <div className="w-10 h-10 border-4 border-slate-200 border-t-indigo-500 rounded-full animate-spin" />
-        </div>
+        <TableSkeleton rows={6} />
       ) : (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto shadow-sm">
           <table className="w-full text-left whitespace-nowrap">
@@ -333,6 +354,13 @@ export default function AbaAlunos() {
           </div>
         </div>
       )}
+
+      <ImportadorSaepeModal
+        isOpen={modalSaepeAberto}
+        onClose={() => setModalSaepeAberto(false)}
+        alunosAtuais={alunos}
+        onSuccess={carregarAlunos}
+      />
     </div>
   );
 }

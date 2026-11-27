@@ -44,6 +44,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const filtroTurma = searchParams.get("filtroTurma") || "Todas";
   const filtroTipo = searchParams.get("filtroTipo") || "Todos";
+  const incluirArquivadas = searchParams.get("incluirArquivadas") === "true";
 
   try {
     // 1. Buscar Atividades via Cache Particionado com Version Check de 1 leitura
@@ -89,6 +90,7 @@ export async function GET(request: Request) {
 
     const atividades: TutorAtividade[] = [];
     cachedAtividadesList.forEach((d) => {
+      if (!incluirArquivadas && d.arquivadaCiclo === true) return;
       const idAtiv = d.id;
       const turmaAtiv = String(d.turmaAlvo || "Todas").trim();
       const tipoAtiv = String(d.tipo || "Projeto").trim();

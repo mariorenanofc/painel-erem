@@ -9,7 +9,9 @@ export interface Badge {
   progresso: number;
   meta: number;
   recompensa: number;
+  permanente?: boolean;
   categoria:
+    | "Permanentes"
     | "Missoes"
     | "Acertos"
     | "Disciplina"
@@ -27,7 +29,11 @@ export interface DadosParaBadges {
   totalCheckins: number;
   whatsappConfirmado: boolean;
   aniversarioResgatado: boolean;
-  totalCurtidas: number; // <--- NOVA VARIÁVEL
+  totalCurtidas: number;
+  statusTrilha?: string;
+  certificadosCount?: number;
+  historicoAnosCount?: number;
+  badgesPermanentesSalvas?: string[];
 }
 
 export const calcularBadges = (dados: DadosParaBadges): Badge[] => {
@@ -39,8 +45,17 @@ export const calcularBadges = (dados: DadosParaBadges): Badge[] => {
     totalCheckins,
     whatsappConfirmado,
     aniversarioResgatado,
-    totalCurtidas, // <--- RECEBENDO A VARIÁVEL
+    totalCurtidas,
+    statusTrilha,
+    certificadosCount = 0,
+    historicoAnosCount = 0,
+    badgesPermanentesSalvas = [],
   } = dados;
+
+  const isVeteranoStatus = String(statusTrilha || "").toLowerCase() === "veterano";
+  const temPermVeterano = isVeteranoStatus || badgesPermanentesSalvas.includes("perm_veterano");
+  const temPermCertificado = certificadosCount >= 1 || badgesPermanentesSalvas.includes("perm_certificado");
+  const temPermTemporada = historicoAnosCount >= 1 || badgesPermanentesSalvas.includes("perm_pioneiro");
 
   const missoesConcluidas = atividades.filter(
     (a) => a.status !== "Pendente",
@@ -397,6 +412,44 @@ export const calcularBadges = (dados: DadosParaBadges): Badge[] => {
       meta: 1,
       recompensa: 20,
       categoria: "Secretas",
+    },
+
+    // === EIXO 8: CONQUISTAS PERMANENTES (Legado & Formatura) ===
+    {
+      id: "perm_veterano",
+      nome: "Veterano TrilhaTech",
+      icone: "🎓",
+      descricao: "Concluiu com mérito a jornada do TrilhaTech e ingressou no Hall da Fama.",
+      desbloqueada: temPermVeterano,
+      progresso: temPermVeterano ? 1 : 0,
+      meta: 1,
+      recompensa: 0,
+      permanente: true,
+      categoria: "Permanentes",
+    },
+    {
+      id: "perm_certificado",
+      nome: "Certificado Oficial PFT",
+      icone: "📜",
+      descricao: "Conquistou certificação oficial emitida pelo Programa Florescendo Talentos.",
+      desbloqueada: temPermCertificado,
+      progresso: temPermCertificado ? 1 : 0,
+      meta: 1,
+      recompensa: 0,
+      permanente: true,
+      categoria: "Permanentes",
+    },
+    {
+      id: "perm_pioneiro",
+      nome: "Veterano de Temporada",
+      icone: "🏅",
+      descricao: "Completou um ciclo letivo no TrilhaTech e avançou para a nova temporada.",
+      desbloqueada: temPermTemporada,
+      progresso: temPermTemporada ? 1 : 0,
+      meta: 1,
+      recompensa: 0,
+      permanente: true,
+      categoria: "Permanentes",
     },
   ];
 };

@@ -26,6 +26,7 @@ export interface DadosAluno {
   matricula: string;
   nome: string;
   turma: string;
+  statusTrilha?: string;
   saldoCarteira: number;
   certificadosPFT?: CertificadoPFT[];
 }
@@ -470,6 +471,7 @@ export interface PortalHeaderProps {
 
 export interface PortalCockpitProps {
   nomeAluno: string;
+  statusTrilha?: string;
   missoesPendentes: number;
   ofensivaDias: number;
   checkinRealizado: boolean;

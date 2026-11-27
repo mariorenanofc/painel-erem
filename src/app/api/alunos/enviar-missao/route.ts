@@ -4,6 +4,7 @@ import { dbAdmin } from "@/src/lib/firebaseAdmin";
 import { Transaction, FieldValue } from "firebase-admin/firestore";
 import { calcularGamificacao, GamificacaoStatus } from "@/src/lib/gamificacao";
 import { getRankingKeys } from "@/src/lib/dateUtils";
+import { avaliarStatusTrilha } from "@/src/lib/statusRules";
 
 const GOOGLE_API_URL = process.env.NEXT_PUBLIC_GOOGLE_API_URL
   ? process.env.NEXT_PUBLIC_GOOGLE_API_URL.replace(/^["']|["']$/g, "").trim()
@@ -36,6 +37,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ status: "erro", mensagem: "Aluno não encontrado." });
     }
     const aluno = alunoDoc.data()!;
+    const statusInfo = avaliarStatusTrilha(aluno.statusTrilha);
+    if (!statusInfo.isAtivo) {
+      return NextResponse.json({ status: "erro", mensagem: statusInfo.mensagemBloqueio });
+    }
     const turmaAlvo = aluno.turma || aluno.turmaTrilha || "";
 
     const atividadeDoc = await atividadeRef.get();

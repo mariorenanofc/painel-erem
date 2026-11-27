@@ -56,6 +56,7 @@ interface AtividadeDoc {
 
 interface PortalData {
   status: string;
+  statusTrilha?: string;
   nomeAluno: string;
   xpTotal: number;
   xpGasto?: number;
@@ -150,6 +151,7 @@ export async function GET(request: Request) {
 
     const dadosRetorno: PortalData = {
       status: "sucesso",
+      statusTrilha: aluno.statusTrilha || "Ativo",
       nomeAluno: aluno.nome || "",
       xpTotal: aluno.xp || 0,
       nivel: "Iniciante",

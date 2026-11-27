@@ -106,8 +106,40 @@ Plano de ação estruturado para transformar a plataforma em uma experiência ul
 
 ---
 
+## 7. 🚀 Fase 8: Ecossistema de Virada Anual (2026 → 2027), Governança de Status & Vitrine Hall da Fama
+
+Plano estruturante para preparar o TrilhaTech para o encerramento do ciclo 2026 e início da temporada 2027, garantindo integridade de dados, regras claras por perfil (`Ativo`, `Reserva`, `Desistente`, `Veterano`, `Transferido`) e manutenção da cota do Firestore.
+
+> 📊 **Impacto Firestore Previsto:** `+0 leituras` por acesso regular (mantém CQRS `portal_views` e cache em chunks particionados).
+
+### 📋 Checklist de Execução por Etapas:
+
+- [x] **Etapa 8.1: Governança de Status (`Veterano`, `Reserva`, `Desistente`) no Portal e APIs**
+  - [x] Auditar e blindar APIs de ganho de XP/economia (`checkin`, `enviar-missao`, `jogos/salvar-pontuacao`, `comprar-rifa`, `transferir-xp`) via `src/lib/statusRules.ts` (`avaliarStatusTrilha`) para que apenas alunos com `statusTrilha === "Ativo"` pontuem ou transacionem.
+  - [x] Permitir que `Veterano` acesse o portal em **Modo Santuário/Legado**: visualiza entregas antigas, joga mini-jogos (sem somar XP), visualiza/aplaude o Ranking, baixa Certificados e edita o Memorial (com banner adaptativo no `PortalCockpit.tsx`).
+  - [x] Validar e exibir feedback claro na UI para alunos `Reserva` e `Desistente`.
+
+- [x] **Etapa 8.2: Badges Permanentes vs Sazonais & Badge Exclusiva de Veterano**
+  - [x] Separar em `src/utils/badges.ts` e `BadgesGallery.tsx` as **Badges Permanentes** (*"🎓 Veterano TrilhaTech"*, *"📜 Certificado Oficial PFT"*, *"🏅 Veterano de Temporada"*) das **Badges Sazonais**.
+  - [x] Garantir que `Veterano` preserve todas as conquistas visíveis no perfil e no Hall da Fama, sem disparar resgate duplicado de XP.
+
+- [ ] **Etapa 8.3: Motor Seguro de Virada Anual (`encerrar_ciclo` + Arquivamento `anoLetivo`)**
+  - [ ] Atualizar `encerrar_ciclo` em `action-proxy/route.ts` para:
+    - Validar elegibilidade estrita: apenas inscritos no TrilhaTech e `Ativo` podem ser graduados como `Veterano` (congelando `memorialFormatura.xpFinal` e `nivelFinal` antes de zerar XP).
+    - Promover alunos do **1º Ano → 2º Ano** (`turmaTrilha: "Turma 2 - 2º Ano"`), preservando `certificados` e badges permanentes, salvando snapshot de 2026 em `historicoAnual` e zerando `xp`, `xpGasto`, `nivel` e badges sazonais.
+    - Arquivar atividades/módulos de 2026 com `anoLetivo: 2026` (impedindo que apareçam como missões pendentes em 2027, mas mantendo leitura histórica para quem cursou).
+    - Sincronizar/reconstruir `portal_views` e invalidar caches globais.
+
+- [ ] **Etapa 8.4: Tratamento de Alunos Transferidos na Importação Anual (SAEPE / Sisacad)**
+  - [ ] Na rotina de importação/atualização anual de alunos da escola, detectar alunos ausentes da nova base (transferidos/egressos) para marcá-los com status `Transferido` sem apagar histórico.
+
+- [ ] **Etapa 8.5: Vitrine de Destaques da Turma 2026 na Landing Page**
+  - [ ] Adicionar seção na `LandingPage.tsx` consumindo `/api/alunos/veteranos` (já cacheada em RAM) para exibir os destaques formados de 2026 com link direto para o Hall da Fama.
+
+---
+
 ### ⏳ Onde Retomar na Próxima Sessão (Checklist de Continuidade)
-1. **Hall da Fama — Etapa 3 (Certificados & Compartilhamento):**
-   - Construir `src/components/CertificadoModal.tsx` e `src/components/CardCompartilharModal.tsx`.
+1. **Fase 8 — Etapa 8.1 (Governança de Status `Veterano`, `Reserva`, `Desistente`):**
+   - Blindar rotas de XP/economia e habilitar Modo Legado para Veteranos no Cockpit.
 2. **Refatoração Modular do Backend:**
    - Desmembrar gradualmente [`src/app/api/action-proxy/route.ts`](file:///c:/Users/Mario%20Renan/OneDrive/Área%20de%20Trabalho/painel-erem/src/app/api/action-proxy/route.ts) em handlers dedicados por domínio.

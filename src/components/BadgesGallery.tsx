@@ -2,11 +2,14 @@
 
 import { motion } from "framer-motion";
 import { calcularBadges, DadosParaBadges } from "../utils/badges";
+import { useMotionConfig } from "../lib/motion";
 
 export default function BadgesGallery({ dados }: { dados: DadosParaBadges }) {
   const badges = calcularBadges(dados);
+  const { staggerContainer, staggerItem, hoverLift, tapScale } = useMotionConfig();
 
   const categorias = [
+    { id: "Permanentes", nome: "🏛️ Conquistas Permanentes (Legado)" },
     { id: "Missoes", nome: "🎯 Missões e Tarefas" },
     { id: "Acertos", nome: "🧠 Precisão e Acertos" },
     { id: "Disciplina", nome: "⏰ Disciplina" },
@@ -17,21 +20,6 @@ export default function BadgesGallery({ dados }: { dados: DadosParaBadges }) {
   ];
 
   const totalDesbloqueadas = badges.filter((b) => b.desbloqueada).length;
-
-  const container = {
-    hidden: { opacity: 0 },
-    show: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.05,
-      },
-    },
-  };
-
-  const item = {
-    hidden: { y: 10, opacity: 0 },
-    show: { y: 0, opacity: 1, transition: { type: "spring" as const, stiffness: 300, damping: 25 } },
-  };
 
   return (
     <div className="bg-white/80 dark:bg-slate-900/40 rounded-[2.5rem] p-6 border border-slate-200/60 dark:border-white/5 shadow-lg backdrop-blur-md transition-colors duration-300">
@@ -58,9 +46,9 @@ export default function BadgesGallery({ dados }: { dados: DadosParaBadges }) {
                 {cat.nome}
               </h4>
               <motion.div
-                variants={container}
+                variants={staggerContainer}
                 initial="hidden"
-                animate="show"
+                animate="visible"
                 className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4"
               >
                 {badgesDaCategoria.map((badge) => {
@@ -69,24 +57,28 @@ export default function BadgesGallery({ dados }: { dados: DadosParaBadges }) {
                   return (
                     <motion.div
                       key={badge.id}
-                      variants={item}
-                      whileHover={badge.desbloqueada ? { y: -4, scale: 1.02, boxShadow: "0 0 25px rgba(245,158,11,0.15)" } : {}}
-                      whileTap={badge.desbloqueada ? { scale: 0.98 } : {}}
+                      variants={staggerItem}
+                      whileHover={badge.desbloqueada ? hoverLift : undefined}
+                      whileTap={badge.desbloqueada ? tapScale : undefined}
                       className={`relative flex flex-col items-center text-center p-5 rounded-2xl border transition-all duration-300 ${
                         badge.desbloqueada
-                          ? "bg-white dark:bg-slate-800 border-amber-200 dark:border-amber-500/50 shadow-md cursor-pointer"
+                          ? badge.permanente
+                            ? "bg-gradient-to-b from-amber-50 to-white dark:from-amber-950/30 dark:to-slate-900 border-amber-300 dark:border-amber-500/60 shadow-md cursor-pointer"
+                            : "bg-white dark:bg-slate-800 border-amber-200 dark:border-amber-500/50 shadow-md cursor-pointer"
                           : "bg-slate-100/50 dark:bg-slate-950/15 border-slate-200/50 dark:border-slate-800 opacity-55 grayscale hover:grayscale-[50%] cursor-not-allowed"
                       }`}
                     >
-                      {/* PLAQUETA DE XP RECOMPENSA */}
+                      {/* PLAQUETA DE XP RECOMPENSA OU PERMANENTE */}
                       <span
                         className={`absolute -top-2 -right-1 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-lg shadow-sm z-10 border ${
                           badge.desbloqueada
-                            ? "bg-amber-500 text-white border-amber-400"
+                            ? badge.permanente
+                              ? "bg-orange-500 text-white border-orange-400"
+                              : "bg-amber-500 text-white border-amber-400"
                             : "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-slate-300 dark:border-slate-700"
                         }`}
                       >
-                        +{badge.recompensa} XP
+                        {badge.permanente ? "PERMANENTE" : `+${badge.recompensa} XP`}
                       </span>
                       
                       {!badge.desbloqueada && (

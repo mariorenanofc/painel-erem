@@ -4,9 +4,11 @@ import { motion } from "framer-motion";
 import { PortalCockpitProps } from "../types";
 import Tooltip from "./ui/Tooltip";
 import { useMotionConfig } from "../lib/motion";
+import { avaliarStatusTrilha } from "../lib/statusRules";
 
 export default function PortalCockpit({
   nomeAluno,
+  statusTrilha,
   missoesPendentes,
   ofensivaDias,
   checkinRealizado,
@@ -30,9 +32,53 @@ export default function PortalCockpit({
   const primeiroNome = nomeAluno ? nomeAluno.split(" ")[0] : "Estudante";
   const { springTransition, easeOutTransition, prefersReduced } = useMotionConfig();
   const isRetaFinal = !progressoNivel.isMaximo && progressoNivel.porcentagem >= 75;
+  const statusInfo = avaliarStatusTrilha(statusTrilha);
 
   return (
     <div className="max-w-[1536px] w-full mx-auto p-4 md:p-8 mt-6 relative z-10">
+      {/* Banner de Governança por Status (Veterano / Reserva / Desistente) */}
+      {!statusInfo.isAtivo && (
+        <motion.div
+          initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={easeOutTransition}
+          className={`mb-5 rounded-2xl p-4 sm:p-5 border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md ${
+            statusInfo.isVeterano
+              ? "bg-gradient-to-r from-amber-50 via-orange-50 to-white dark:from-amber-950/40 dark:via-[#10294c] dark:to-[#08172e] border-amber-300 dark:border-amber-500/40"
+              : statusInfo.isReserva
+              ? "bg-sky-50/90 dark:bg-sky-950/30 border-sky-300 dark:border-sky-500/40"
+              : "bg-red-50/90 dark:bg-red-950/30 border-red-300 dark:border-red-500/40"
+          }`}
+        >
+          <div className="flex items-start sm:items-center gap-3.5">
+            <span className="text-2xl shrink-0">
+              {statusInfo.isVeterano ? "🎓" : statusInfo.isReserva ? "⏳" : "⚠️"}
+            </span>
+            <div>
+              <div className="flex items-center gap-2 mb-0.5">
+                <span
+                  className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md text-white ${
+                    statusInfo.isVeterano
+                      ? "bg-amber-500"
+                      : statusInfo.isReserva
+                      ? "bg-sky-600"
+                      : "bg-red-600"
+                  }`}
+                >
+                  {statusInfo.isVeterano
+                    ? "Veterano Formado • Modo Santuário"
+                    : statusInfo.isReserva
+                    ? "Cadastro Reserva"
+                    : statusInfo.statusOriginal}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">
+                {statusInfo.mensagemBloqueio}
+              </p>
+            </div>
+          </div>
+        </motion.div>
+      )}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}

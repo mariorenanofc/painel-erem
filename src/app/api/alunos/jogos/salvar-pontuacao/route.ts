@@ -4,6 +4,7 @@ import { dbAdmin } from "@/src/lib/firebaseAdmin";
 import { Transaction, FieldValue } from "firebase-admin/firestore";
 import { calcularGamificacao } from "@/src/lib/gamificacao";
 import { getRankingKeys } from "@/src/lib/dateUtils";
+import { avaliarStatusTrilha } from "@/src/lib/statusRules";
 
 export async function POST(request: Request) {
   let matricula = "";
@@ -103,6 +104,21 @@ export async function POST(request: Request) {
 
     // 4. Carregar Aluno
     const alunoRef = dbAdmin.collection("alunos").doc(matricula);
+    const alunoDocCheck = await alunoRef.get();
+    if (!alunoDocCheck.exists) {
+      return NextResponse.json({ status: "erro", mensagem: "Aluno não encontrado." }, { status: 404 });
+    }
+    const statusInfo = avaliarStatusTrilha(alunoDocCheck.data()?.statusTrilha);
+    if (!statusInfo.isAtivo) {
+      return NextResponse.json({
+        status: "sucesso",
+        xpGanho: 0,
+        modoLivre: true,
+        mensagem: statusInfo.isVeterano
+          ? `🎮 Partida concluída (${score} pts) no Modo Veterano! Diversão livre sem acúmulo de XP.`
+          : `🎮 Partida concluída (${score} pts). Contas com status "${statusInfo.statusOriginal}" não acumulam XP.`,
+      });
+    }
     const alunoDoc = await alunoRef.get();
     if (!alunoDoc.exists) {
       return NextResponse.json({ status: "erro", mensagem: "Aluno não encontrado." }, { status: 404 });

@@ -82,6 +82,7 @@ export default function PortalDashboard() {
   });
   const [nomeProjeto, setNomeProjeto] = useState("Portal Educacional");
   const [carregandoPortal, setCarregandoPortal] = useState(true);
+  const [statusTrilhaAtual, setStatusTrilhaAtual] = useState<string>("Ativo");
   const [atividades, setAtividades] = useState<Atividade[]>([]);
 
   const [cursoSelecionado, setCursoSelecionado] = useState<string | null>(null);
@@ -185,6 +186,7 @@ export default function PortalDashboard() {
     try {
       const data = await apiAluno.carregarPortal(aluno.matricula, skipCache);
       if (data.status === "sucesso") {
+        if (data.statusTrilha) setStatusTrilhaAtual(String(data.statusTrilha));
         setXpTotalSistema(data.xpTotal);
         if (data.progressoNivel) setProgressoNivel(data.progressoNivel);
         setNivelSistema(data.nivel);
@@ -302,12 +304,14 @@ export default function PortalDashboard() {
       whatsappConfirmado: zapConfirmado,
       aniversarioResgatado: aniversarioJaResgatado,
       totalCurtidas: curtidasSistema,
+      statusTrilha: statusTrilhaAtual || aluno.statusTrilha,
+      certificadosCount: certificados.length,
     };
     const badgesAtuais = calcularBadges(dadosBadges);
     const badgesDesbloqueadas = badgesAtuais.filter((b) => b.desbloqueada);
 
     const novas = badgesDesbloqueadas.filter(
-      (b) => !badgesResgatadas.includes(b.id),
+      (b) => !b.permanente && b.recompensa > 0 && !badgesResgatadas.includes(b.id),
     );
 
     if (novas.length > 0) {
@@ -1043,6 +1047,7 @@ export default function PortalDashboard() {
       {/* BOAS-VINDAS E COCKPIT DO ALUNO (COMPONENTIZADO) */}
       <PortalCockpit
         nomeAluno={aluno.nome}
+        statusTrilha={statusTrilhaAtual || aluno.statusTrilha}
         missoesPendentes={missoesPendentes}
         ofensivaDias={ofensivaDias}
         checkinRealizado={checkinRealizado}
@@ -1869,6 +1874,8 @@ export default function PortalDashboard() {
             whatsappConfirmado: zapConfirmado,
             aniversarioResgatado: aniversarioJaResgatado,
             totalCurtidas: curtidasSistema,
+            statusTrilha: statusTrilhaAtual || aluno.statusTrilha,
+            certificadosCount: certificados.length,
           }}
         />
       )}

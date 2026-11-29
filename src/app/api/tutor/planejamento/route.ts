@@ -10,6 +10,10 @@ import {
   extrairTextoArquivoDrive,
   listarEncontrosCronograma,
 } from "@/src/lib/planejamentoService";
+import {
+  compilarLabMindmapIde,
+  type LabMindmapSpec,
+} from "@/src/lib/labTemplates";
 import type {
   CodePenBundle,
   EncontroCronograma,
@@ -289,51 +293,104 @@ RETORNE ESTRITAMENTE UM JSON VÁLIDO (sem markdown fora do JSON) no formato:
     } else if (etapa === "laboratorio") {
       const modeloLab = body.modeloLab || "mindmap_ide";
 
-      const promptMindmap = `Você é o Arquiteto Educacional Sênior do TrilhaTech.
-Com base nos slides das aulas (${encontro.aulasStr}) do módulo "${encontro.modulo}", construa um **Laboratório Visual Interativo Completo** no padrão **Mapa Mental SVG + Palco Simulador + Janela IDE Realista (VS Code Dark+)** para rodar em 100% da largura no CodePen.
+      if (modeloLab === "mindmap_ide") {
+        const promptSpec = `Você é o Arquiteto Educacional Sênior do TrilhaTech.
+Com base nos slides das aulas (${encontro.aulasStr}) do módulo "${encontro.modulo}", gere o CONTEÚDO PEDAGÓGICO COMPLETO para o nosso Laboratório Interativo (Mapa Mental + IDE VS Code Dark+).
+Você NÃO precisa escrever CSS nem SVG nem código da IDE — o sistema já compila o layout visual perfeito automaticamente a partir do JSON abaixo! Foque 100% em criar conteúdo rico, técnico, didático e interativo para TODAS as 6 folhas do mapa mental.
 
 SLIDES E CONTEÚDO DAS AULAS:
 ${slidesTextos.join("\n\n")}
 
-SIGA RIGOROSAMENTE ESTA ARQUITETURA DE REFERÊNCIA (ADAPTANDO TODO O TEMA, NÓS, SIMULADORES E CÓDIGOS PARA AS AULAS ${encontro.aulasStr} DE "${encontro.modulo}"):
+REGRAS OBRIGATÓRIAS:
+1. Crie exatamente **3 nós em \`nosEsquerda\`** (cobrindo a 1ª aula ou 1º pilar) e **3 nós em \`nosDireita\`** (cobrindo a 2ª aula ou 2º pilar).
+2. Cada nó precisa ter \`id\` curto único sem espaços (ex: "no1", "no2", ..., "no6") e **2 ou 3 cenários interativos** em \`cenarios\`.
+3. Em \`visualHtml\` de cada cenário, crie uma visualização prática atrativa usando HTML inline simples (pode usar \`<div class="palco-pills"><span class="palco-pill">...</span></div>\`, comparações antes/depois, saída de console formatada ou mini-blocos estilizados inline).
+4. Em \`codigo\` de cada cenário, escreva código REAL, completo e comentado em português (com quebras de linha \`\\n\`) demonstrando exatamente o conceito daquele cenário.
+5. Em \`roteiroSala\`, escreva um roteiro claro dividido em Ramo Esquerdo e Ramo Direito para o tutor apresentar em sala.
 
-1. **HTML (apenas conteúdo interno, sem <html>/<head>/<body>):**
-   - Container \`.mindmap-app\` com \`.top-header\` (h1 + subtítulo + \`.badge-aula#badge-aula-topo\`).
-   - \`.workspace\` (2 colunas: 1.25fr 1.1fr):
-     - Esquerda: \`section.mapa-container#mapa-container\` com \`svg.conexoes-svg#conexoes-svg\` + \`.mindmap-tree\` contendo:
-       - \`.branch-side.branch-left\`: 3 botões \`.node.node-leaf.leaf-a\` (da 1ª aula) + 1 \`.node.node-pilar.pilar-a\`.
-       - \`.center-col\`: 1 \`.node.node-center#no-centro\`.
-       - \`.branch-side.branch-right\`: 1 \`.node.node-pilar.pilar-b\` + 3 botões \`.node.node-leaf.leaf-b\` (da 2ª aula, ou se for 1 aula só, divida em 2 pilares conceituais da aula!).
-     - Direita: \`aside.lab-panel\` com \`.lab-header-row\` (\`#lab-tag\`, \`#lab-eixo\`), \`h2#lab-titulo\`, \`p.lab-conceito#lab-conceito\`, \`div.lab-interativo#lab-interativo\`, e \`.ide-window\` (3 bolinhas red/yellow/green, \`#ide-filename\`, botão \`copiarCodigoIDE()\`, \`#ide-lines\` e \`<pre class="ide-code-area"><code id="lab-codigo"></code></pre>\`).
-
-2. **CSS (completo, responsivo, Dark+):**
-   - Fundo \`#0b1120\`, card \`.mindmap-app\` \`#111827\`, \`.mapa-container\` gradiente radial \`#1e293b -> #0f172a\`, \`.node-center\` gradiente indigo \`#6366f1 -> #4f46e5\`, \`.pilar-a\` âmbar \`#78350f/#f59e0b\`, \`.pilar-b\` azul \`#0c4a6e/#38bdf8\`, estados \`.active\` com glow.
-   - \`.chip-row\` e \`.chip-btn\` (botões interativos dentro de \`#lab-interativo\`).
-   - Palco visual interativo realista dentro de \`#lab-interativo\` (ex: se for JS, esteira de valores/objetos/console/DOM ao vivo; se for CSS/HTML, grade/preview ao vivo!).
-   - \`.ide-window\` estilo VS Code Dark+ (\`#1e1e1e\`, header \`#252526\`, \`.ide-line-numbers\`, classes \`.tok-selector\`, \`.tok-prop\`, \`.tok-val\`, \`.tok-num\`, \`.tok-comment\`).
-   - Media queries \`@media (max-width: 1150px)\` e \`@media (max-width: 680px)\`.
-
-3. **JS (100% funcional, sem erros de sintaxe):**
-   - \`renderizarCodigoIDE(nomeArquivo, codigoFonte)\`: atualiza \`#ide-filename\`, gera numeração de linhas sincronizada em \`#ide-lines\` e aplica syntax highlighting em passagem única sem quebrar HTML.
-   - \`copiarCodigoIDE()\`: copia \`codigoBrutoAtual\` e muda o botão para "✅ Copiado!" por 1.5s.
-   - \`desenharConexoes()\`: calcula \`getBoundingClientRect()\` de todos os nós ligados e desenha curvas Bézier SVG (\`M x1 y1 C meioX y1, meioX y2, x2 y2\`) + \`window.addEventListener("resize", desenharConexoes)\`.
-   - \`selecionarNo(tipo, elemento)\`: para CADA UM dos **6 nós folha**, injeta conceito didático rico em \`#lab-conceito\`, monta controles interativos (\`.chip-btn\` com cenários clicáveis que alteram o palco visual E atualizam o código na IDE em tempo real!), e chama \`setTimeout(desenharConexoes, 50)\`.
-   - Inicialização automática no final: seleciona o primeiro nó e chama \`window.addEventListener("load", desenharConexoes)\`.
-
-4. **Roteiro de Sala (\`roteiroSala\`):**
-   - Escreva um roteiro detalhado em tópicos (Ramo Esquerdo e Ramo Direito) explicando exatamente o que o professor deve clicar e falar em cada nó durante a apresentação em sala.
-
-RETORNE ESTRITAMENTE UM JSON VÁLIDO:
+RETORNE ESTRITAMENTE UM JSON VÁLIDO NESTE FORMATO:
 {
-  "titulo": "Mapa Mental Interativo: [Tema das Aulas ${encontro.aulasStr}]",
+  "tituloHeader": "🎨 Mapa Mental Interativo: [Tema das Aulas ${encontro.aulasStr}]",
+  "subtituloHeader": "Clique em qualquer nó do mapa mental para explorar os conceitos e ver o código na IDE ao vivo!",
+  "badgeTopo": "📘 Aulas ${encontro.aulasStr} • ${encontro.modulo}",
+  "centroIcone": "🚀",
+  "centroTitulo": "${encontro.modulo}",
+  "centroSubtitulo": "Aulas ${encontro.aulasStr}",
+  "pilarEsquerdoBadge": "Bloco 1",
+  "pilarEsquerdoTitulo": "Título Curto Pilar 1",
+  "pilarEsquerdoSubtitulo": "Subtítulo Pilar 1",
+  "pilarDireitoBadge": "Bloco 2",
+  "pilarDireitoTitulo": "Título Curto Pilar 2",
+  "pilarDireitoSubtitulo": "Subtítulo Pilar 2",
+  "nosEsquerda": [
+    {
+      "id": "no1",
+      "tituloCurto": "Emoji + Tópico 1",
+      "subtitulo": "Resumo 3-5 palavras",
+      "tag": "BLOCO 1 • TÓPICO 1",
+      "eixo": "Conceito chave",
+      "tituloPainel": "Título explicativo do painel",
+      "conceitoHtml": "Explicação clara usando <strong>negrito</strong> e <code>codigo</code>.",
+      "cenarios": [
+        {
+          "label": "Cenário 1",
+          "visualHtml": "<div class=\\"palco-pills\\"><span class=\\"palco-pill\\">Exemplo visual</span></div>",
+          "nomeArquivo": "exemplo1.js",
+          "codigo": "// Código comentado aqui\\nconsole.log('Exemplo');"
+        },
+        {
+          "label": "Cenário 2",
+          "visualHtml": "<div class=\\"palco-pills\\"><span class=\\"palco-pill\\">Variação</span></div>",
+          "nomeArquivo": "exemplo2.js",
+          "codigo": "// Outro exemplo prático"
+        }
+      ]
+    }
+  ],
+  "nosDireita": [
+    {
+      "id": "no4",
+      "tituloCurto": "Emoji + Tópico 4",
+      "subtitulo": "Resumo 3-5 palavras",
+      "tag": "BLOCO 2 • TÓPICO 4",
+      "eixo": "Conceito chave",
+      "tituloPainel": "Título explicativo do painel",
+      "conceitoHtml": "Explicação clara usando <strong>negrito</strong> e <code>codigo</code>.",
+      "cenarios": [
+        {
+          "label": "Cenário 1",
+          "visualHtml": "<div class=\\"palco-pills\\"><span class=\\"palco-pill\\">Saída</span></div>",
+          "nomeArquivo": "exemplo4.js",
+          "codigo": "// Código prático"
+        },
+        {
+          "label": "Cenário 2",
+          "visualHtml": "<div class=\\"palco-pills\\"><span class=\\"palco-pill\\">Comparação</span></div>",
+          "nomeArquivo": "exemplo4b.js",
+          "codigo": "// Segundo cenário"
+        }
+      ]
+    }
+  ],
   "explicacao": "Resumo em 2 frases do que o laboratório visual demonstra.",
-  "html": "HTML completo da aba HTML do CodePen",
-  "css": "CSS completo da aba CSS do CodePen",
-  "js": "JS completo da aba JS do CodePen",
-  "roteiroSala": "Roteiro rápido de apresentação em sala nó por nó"
+  "roteiroSala": "Roteiro completo nó por nó para apresentação em sala."
 }`;
 
-      const promptSimulador = `Você é o Arquiteto Educacional Sênior do TrilhaTech.
+        const textoResp = await gerarComFallback(
+          ai,
+          promptSpec,
+          ["gemini-3.8-flash", "gemini-3.1-flash-lite"],
+          true
+        );
+        const spec = parseJsonSeguro<LabMindmapSpec>(textoResp);
+        const compiled = compilarLabMindmapIde(spec);
+
+        payloadUpdate = {
+          ...payloadUpdate,
+          laboratorio: compiled,
+        };
+      } else {
+        const promptSimulador = `Você é o Arquiteto Educacional Sênior do TrilhaTech.
 Com base nos slides das aulas (${encontro.aulasStr}) do módulo "${encontro.modulo}", construa um **Laboratório Prático em Abas (Simulador Interativo com 2 Painéis por Aula)** para rodar no CodePen!
 
 SLIDES E CONTEÚDO DAS AULAS:
@@ -357,18 +414,19 @@ RETORNE ESTRITAMENTE UM JSON VÁLIDO:
   "roteiroSala": "Roteiro rápido de apresentação em sala explicando cada painel e botão"
 }`;
 
-      const textoResp = await gerarComFallback(
-        ai,
-        modeloLab === "simulador_abas" ? promptSimulador : promptMindmap,
-        ["gemini-3.8-flash", "gemini-3.1-flash-lite"],
-        true
-      );
+        const textoResp = await gerarComFallback(
+          ai,
+          promptSimulador,
+          ["gemini-3.8-flash", "gemini-3.1-flash-lite"],
+          true
+        );
 
-      const parsed = parseJsonSeguro<CodePenBundle>(textoResp);
-      payloadUpdate = {
-        ...payloadUpdate,
-        laboratorio: parsed,
-      };
+        const parsed = parseJsonSeguro<CodePenBundle>(textoResp);
+        payloadUpdate = {
+          ...payloadUpdate,
+          laboratorio: parsed,
+        };
+      }
     }
 
     await docRef.set(payloadUpdate, { merge: true });

@@ -671,3 +671,40 @@ export interface CardCompartilharModalProps {
   formando: DadosCardStory;
 }
 
+// ==========================================
+// 11. ECOSSISTEMA DE NOTIFICAÇÕES & WEB PUSH
+// ==========================================
+export interface PushSubscriptionRecord {
+  endpoint: string;
+  expirationTime?: number | null;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+  userAgent?: string;
+  atualizadoEm: number;
+}
+
+export interface RegrasNotificacoesConfig {
+  ativo: boolean;
+  notificarXpBadges: boolean;
+  notificarCorrecoes: boolean;
+  notificarNovasAtividades: boolean;
+  cobrancaAutomatica: {
+    ativo: boolean;
+    diasSemana: number[];
+    horaDisparo: string;
+  };
+}
+
+export interface AvisoTurmaBroadcast {
+  id: string;
+  turmaAlvo: string;
+  titulo: string;
+  mensagem: string;
+  tipo: string;
+  tempo: number;
+  atividadeId?: string;
+  linkAcao?: string;
+}
+

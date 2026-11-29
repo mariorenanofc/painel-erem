@@ -3,6 +3,7 @@ import { dbAdmin, registrarLogSeguranca } from "@/src/lib/firebaseAdmin";
 import { fetchSheetsQueued } from "@/src/lib/sheetsQueue";
 import { invalidatePortalCache, invalidateRankingCache, invalidateConfigCache, clearAllPortalCaches, refreshFirestoreCacheAtividades, loadFirestoreCacheAtividades, getNextAtividadeId, loadFirestoreConfiguracoes, getCachedAdminAlunos, setCachedAdminAlunos, invalidateAdminAlunosCache, getCachedAnalyticsGeral, setCachedAnalyticsGeral, getCachedClassDates, getAlunosAtivosSnapshot, refreshAlunosAtivosSnapshot, loadRegrasCiclos, invalidateRegrasCiclosCache, invalidateVeteranosCache } from "@/src/lib/cache";
 import { executarFechamentoCiclo, executarEstornoCiclo, verificarEFecharCiclosPendentes } from "@/src/lib/ciclosEngine";
+import { emitirNotificacaoAluno, emitirNotificacaoTurma } from "@/src/lib/notificacoesEngine";
 import { Transaction, FieldValue, FieldPath, QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { cookies } from "next/headers";
 import { getRankingKeys, getDataBrasilia } from "@/src/lib/dateUtils";
@@ -1602,6 +1603,18 @@ export async function POST(request: Request) {
           clearAllPortalCaches();
           if (!payload.skipCacheRefresh) {
             await refreshFirestoreCacheAtividades(dbAdmin);
+            if (String(ativ.statusPublicacao || "Publicada").trim() === "Publicada") {
+              await emitirNotificacaoTurma({
+                turmaAlvo: String(ativ.turmaAlvo || "Todas").trim(),
+                categoria: "nova_atividade",
+                titulo: "🚀 Nova Atividade Disponível!",
+                mensagem: `${String(ativ.titulo || "Nova missão")} (+${Number(ativ.xp) || 0} XP) já está liberada no portal.`,
+                tipo: "NOVA_ATIVIDADE",
+                idUnico: `ativ_pub_${id}`,
+                atividadeId: id,
+                linkAcao: "/portal",
+              });
+            }
           }
         }
       }
@@ -1771,6 +1784,28 @@ export async function POST(request: Request) {
               [String(payload.idAtividade).trim()]: FieldValue.delete()
             }).catch(() => { });
           }
+
+          const xpAvaliado = Number(xpGanho) || 0;
+          const idAtivNotif = String(payload.idAtividade || idEntrega.replace(new RegExp(`-${mat}$`), "")).trim();
+          const fbTexto = String(feedback || "").trim();
+          const isDevolvida = novoStatus === "Devolvida";
+
+          await emitirNotificacaoAluno({
+            matricula: mat,
+            categoria: "correcao",
+            tituloPush: isDevolvida
+              ? "⚠️ Atividade Devolvida"
+              : xpAvaliado > 0
+                ? `🎉 +${xpAvaliado} XP Conquistado!`
+                : "✅ Atividade Avaliada",
+            mensagem: isDevolvida
+              ? `Uma entrega foi devolvida para ajustes${fbTexto ? `: "${fbTexto.slice(0, 90)}"` : "."}`
+              : `Sua entrega foi avaliada (${novoStatus})${xpAvaliado > 0 ? ` com +${xpAvaliado} XP!` : "."}`,
+            tipo: isDevolvida ? "DEVOLVIDA" : "AVALIACAO",
+            xp: xpAvaliado,
+            atividadeId: idAtivNotif || undefined,
+            linkAcao: "/portal",
+          });
 
           invalidatePortalCache(mat);
           invalidateRankingCache();
@@ -2034,6 +2069,17 @@ export async function POST(request: Request) {
             }
           });
 
+          await emitirNotificacaoAluno({
+            matricula: mat,
+            categoria: "xp_badge",
+            tituloPush: xp > 0 ? `⚡ +${xp} XP Recebido!` : "⚠️ Ajuste de XP",
+            mensagem: String(motivo || (xp > 0 ? "Bônus de XP concedido pelo tutor!" : "Ajuste de XP aplicado.")),
+            tipo: xp > 0 ? "XP_BONUS" : "XP_MULTA",
+            xp,
+            idUnico: idEntrega,
+            linkAcao: "/portal",
+          });
+
           invalidatePortalCache(mat);
           invalidateRankingCache();
         }
@@ -2239,6 +2285,16 @@ export async function POST(request: Request) {
             }, { merge: true });
             result = { status: "aviso", mensagem: "Esta conquista já foi resgatada anteriormente!" };
           } else {
+            await emitirNotificacaoAluno({
+              matricula: mat,
+              categoria: "xp_badge",
+              tituloPush: "🏅 Nova Conquista Desbloqueada!",
+              mensagem: `Você desbloqueou uma nova badge e ganhou +${xp} XP!`,
+              tipo: "BADGE",
+              xp,
+              idUnico: `badge_${badgeId}_${mat}`,
+              linkAcao: "/portal",
+            });
             result = { status: "sucesso", mensagem: `+${xp} XP de conquista resgatado!` };
           }
           invalidatePortalCache(mat);

@@ -2,6 +2,7 @@ import { dbAdmin } from "@/src/lib/firebaseAdmin";
 import { loadRegrasCiclos, invalidatePortalCache, invalidateRankingCache } from "@/src/lib/cache";
 import { getRankingKeys, getCicloAnteriorKeys, getOpcoesCicloSemanal, getDataBrasilia } from "@/src/lib/dateUtils";
 import { sincronizarAvaDireto } from "@/src/lib/avaSyncService";
+import { emitirNotificacaoAluno } from "@/src/lib/notificacoesEngine";
 import { CicloHistoricoItem, RegrasCiclosConfig } from "@/src/types";
 
 interface AlunoCalculado {
@@ -251,6 +252,17 @@ export async function executarFechamentoCiclo(
           }
         }
       }, { merge: true });
+
+      await emitirNotificacaoAluno({
+        matricula: mat,
+        categoria: "xp_badge",
+        tituloPush: `🏆 Top ${item.posicao} no Ranking ${tipo === "semanal" ? "Semanal" : "Mensal"}!`,
+        mensagem: `Você ficou em ${item.posicao}º lugar no ciclo ${chaveFinal} e ganhou +${item.xpBonus} XP!`,
+        tipo: "XP_BONUS",
+        xp: item.xpBonus,
+        idUnico: idEntrega,
+        linkAcao: "/portal",
+      });
 
       invalidatePortalCache(mat);
     }

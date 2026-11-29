@@ -1,5 +1,6 @@
 // Cache simples em memória para reduzir leituras no Firestore e otimizar performance
 import type { Firestore } from "firebase-admin/firestore";
+import type { AvisoTurmaBroadcast, RegrasNotificacoesConfig } from "@/src/types";
 
 export const rankingCache: Record<string, { data: unknown; timestamp: number }> = {};
 export const portalCache: Record<string, { data: unknown; globalUpdateReference: number; timestamp: number }> = {};
@@ -861,4 +862,76 @@ export function setCachedAniversarios(data: AniversarianteItem[]) {
 
 export function invalidateAniversariosCache() {
   aniversariosRamCache = null;
+}
+
+// === CACHE L1/L2 PARA REGRAS DE NOTIFICAÇÕES & BROADCASTS DE TURMA ===
+export const DEFAULT_REGRAS_NOTIFICACOES: RegrasNotificacoesConfig = {
+  ativo: true,
+  notificarXpBadges: true,
+  notificarCorrecoes: true,
+  notificarNovasAtividades: true,
+  cobrancaAutomatica: {
+    ativo: true,
+    diasSemana: [3, 5], // Quarta e Sexta
+    horaDisparo: "18:00",
+  },
+};
+
+let regrasNotificacoesRamCache: { data: RegrasNotificacoesConfig; timestamp: number } | null = null;
+let avisosTurmaRamCache: { data: AvisoTurmaBroadcast[]; timestamp: number } | null = null;
+
+export async function loadRegrasNotificacoes(dbAdmin: Firestore): Promise<RegrasNotificacoesConfig> {
+  if (regrasNotificacoesRamCache && Date.now() - regrasNotificacoesRamCache.timestamp < 3600000) {
+    return regrasNotificacoesRamCache.data;
+  }
+  try {
+    const doc = await dbAdmin.collection("configuracoes").doc("REGRAS_NOTIFICACOES").get();
+    if (doc.exists) {
+      const data = doc.data() as Partial<RegrasNotificacoesConfig>;
+      const merged: RegrasNotificacoesConfig = {
+        ...DEFAULT_REGRAS_NOTIFICACOES,
+        ...data,
+        cobrancaAutomatica: {
+          ...DEFAULT_REGRAS_NOTIFICACOES.cobrancaAutomatica,
+          ...(data.cobrancaAutomatica || {}),
+        },
+      };
+      regrasNotificacoesRamCache = { data: merged, timestamp: Date.now() };
+      return merged;
+    }
+    await dbAdmin.collection("configuracoes").doc("REGRAS_NOTIFICACOES").set(DEFAULT_REGRAS_NOTIFICACOES);
+    regrasNotificacoesRamCache = { data: DEFAULT_REGRAS_NOTIFICACOES, timestamp: Date.now() };
+    return DEFAULT_REGRAS_NOTIFICACOES;
+  } catch (err: unknown) {
+    console.error("[Firestore Cache] Erro ao carregar REGRAS_NOTIFICACOES:", err);
+    return DEFAULT_REGRAS_NOTIFICACOES;
+  }
+}
+
+export function invalidateRegrasNotificacoesCache() {
+  regrasNotificacoesRamCache = null;
+}
+
+export async function loadAvisosTurmaBroadcast(dbAdmin: Firestore): Promise<AvisoTurmaBroadcast[]> {
+  if (avisosTurmaRamCache && Date.now() - avisosTurmaRamCache.timestamp < 300000) {
+    return avisosTurmaRamCache.data;
+  }
+  try {
+    const doc = await dbAdmin.collection("configuracoes").doc("AVISOS_TURMA").get();
+    if (doc.exists) {
+      const raw = doc.data();
+      const lista = Array.isArray(raw?.avisos) ? (raw.avisos as AvisoTurmaBroadcast[]) : [];
+      avisosTurmaRamCache = { data: lista, timestamp: Date.now() };
+      return lista;
+    }
+    avisosTurmaRamCache = { data: [], timestamp: Date.now() };
+    return [];
+  } catch (err: unknown) {
+    console.error("[Firestore Cache] Erro ao carregar AVISOS_TURMA:", err);
+    return [];
+  }
+}
+
+export function invalidateAvisosTurmaCache() {
+  avisosTurmaRamCache = null;
 }

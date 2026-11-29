@@ -17,6 +17,7 @@ import AbaEntregas from "@/src/components/admin/AbaEntregas";
 import AbaRifas from "@/src/components/admin/AbaRifas";
 import AbaCurtidas from "@/src/components/admin/AbaCurtidas";
 import AbaCiclos from "@/src/components/admin/AbaCiclos";
+import AbaNotificacoes from "@/src/components/admin/AbaNotificacoes";
 import LancamentoNovidadesModal from "@/src/components/LancamentoNovidadesModal";
 import PftBackgroundPattern from "@/src/components/PftBackgroundPattern";
 
@@ -48,6 +49,7 @@ export default function ConfiguracoesPage() {
     | "usuarios"
     | "seguranca"
     | "ciclos"
+    | "notificacoes"
     | "onboarding"
   >("geral");
 
@@ -477,6 +479,16 @@ export default function ConfiguracoesPage() {
                 ⚙️ Automação de Ciclos
               </button>
               <button
+                onClick={() => setAbaAtiva("notificacoes")}
+                className={`w-full text-left px-5 py-4 rounded-xl font-bold transition-all text-xs uppercase tracking-wider border mb-2 ${
+                  abaAtiva === "notificacoes"
+                    ? "bg-indigo-600 border-indigo-700 text-white shadow-md"
+                    : "bg-white/80 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400 border-slate-200/60 dark:border-white/5 hover:bg-slate-50 dark:hover:bg-slate-900/30"
+                }`}
+              >
+                🔔 Notificações & Push
+              </button>
+              <button
                 onClick={() => setAbaAtiva("onboarding")}
                 className={`w-full text-left px-5 py-4 rounded-xl font-black transition-all text-xs uppercase tracking-wider border ${
                   abaAtiva === "onboarding"
@@ -892,6 +904,11 @@ export default function ConfiguracoesPage() {
                   {/* CONTEÚDO: REGRAS E AUTOMAÇÃO DE CICLOS */}
                   {abaAtiva === "ciclos" && (
                     <AbaCiclos />
+                  )}
+
+                  {/* CONTEÚDO: NOTIFICAÇÕES & WEB PUSH */}
+                  {abaAtiva === "notificacoes" && (
+                    <AbaNotificacoes />
                   )}
 
                   {/* CONTEÚDO: PRIMEIRO ACESSO (ONBOARDING) */}

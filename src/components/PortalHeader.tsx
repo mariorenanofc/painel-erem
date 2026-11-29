@@ -6,6 +6,18 @@ import { motion, AnimatePresence } from "framer-motion";
 import { PortalHeaderProps } from "../types";
 import Tooltip from "./ui/Tooltip";
 
+function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const buffer = new ArrayBuffer(rawData.length);
+  const outputArray = new Uint8Array(buffer);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
 export default function PortalHeader({
   matricula,
   nomeAluno,
@@ -29,6 +41,10 @@ export default function PortalHeader({
   const [ultimoVisto, setUltimoVisto] = useState<number>(0);
 
   const [isDarkMode, setIsDarkMode] = useState(false);
+  const [pushStatus, setPushStatus] = useState<
+    "carregando" | "indisponivel" | "negado" | "ativo" | "inativo"
+  >("carregando");
+  const [processandoPush, setProcessandoPush] = useState(false);
 
   const menuRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
@@ -54,6 +70,97 @@ export default function PortalHeader({
       setIsDarkMode(true);
     }
   }, []);
+
+  useEffect(() => {
+    const verificarPush = async () => {
+      if (
+        typeof window === "undefined" ||
+        !("serviceWorker" in navigator) ||
+        !("PushManager" in window) ||
+        !process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
+      ) {
+        setPushStatus("indisponivel");
+        return;
+      }
+
+      if (Notification.permission === "denied") {
+        setPushStatus("negado");
+        return;
+      }
+
+      try {
+        const reg = await navigator.serviceWorker.register("/sw.js");
+        const sub = await reg.pushManager.getSubscription();
+        setPushStatus(sub ? "ativo" : "inativo");
+      } catch {
+        setPushStatus("indisponivel");
+      }
+    };
+
+    if (matricula) {
+      verificarPush();
+    }
+  }, [matricula]);
+
+  const ativarPush = async () => {
+    const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+    if (!publicKey || !("serviceWorker" in navigator)) return;
+
+    setProcessandoPush(true);
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        setPushStatus(perm === "denied" ? "negado" : "inativo");
+        return;
+      }
+
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
+      });
+
+      const subJson = sub.toJSON();
+      await fetch("/api/alunos/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          matricula,
+          subscription: {
+            endpoint: sub.endpoint,
+            expirationTime: sub.expirationTime,
+            keys: subJson.keys,
+          },
+        }),
+      });
+      setPushStatus("ativo");
+    } catch {
+      setPushStatus("inativo");
+    } finally {
+      setProcessandoPush(false);
+    }
+  };
+
+  const desativarPush = async () => {
+    if (!("serviceWorker" in navigator)) return;
+    setProcessandoPush(true);
+    try {
+      const reg = await navigator.serviceWorker.getRegistration("/sw.js");
+      const sub = await reg?.pushManager.getSubscription();
+      if (sub) {
+        await fetch("/api/alunos/push", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ matricula, endpoint: sub.endpoint }),
+        });
+        await sub.unsubscribe();
+      }
+      setPushStatus("inativo");
+    } finally {
+      setProcessandoPush(false);
+    }
+  };
 
   const toggleTheme = () => {
     if (isDarkMode) {
@@ -216,6 +323,40 @@ export default function PortalHeader({
                       <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 group-hover:translate-x-0.5 transition-transform">
                         →
                       </span>
+                    </div>
+                  )}
+
+                  {/* Opt-in de Web Push no Celular/PC */}
+                  {pushStatus !== "carregando" && pushStatus !== "indisponivel" && (
+                    <div className="px-3 py-2.5 bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-white/10 flex items-center justify-between gap-2">
+                      {pushStatus === "ativo" ? (
+                        <>
+                          <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                            ✅ Avisos no dispositivo ativos
+                          </span>
+                          <button
+                            type="button"
+                            onClick={desativarPush}
+                            disabled={processandoPush}
+                            className="cursor-pointer text-[10px] font-bold text-slate-400 hover:text-red-500 transition-colors"
+                          >
+                            {processandoPush ? "..." : "Desativar"}
+                          </button>
+                        </>
+                      ) : pushStatus === "negado" ? (
+                        <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                          ⚠️ Notificações bloqueadas nas permissões do navegador
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={ativarPush}
+                          disabled={processandoPush}
+                          className="cursor-pointer w-full py-2 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white text-xs font-bold shadow-sm transition-all active:scale-95 disabled:opacity-50"
+                        >
+                          {processandoPush ? "Ativando..." : "📲 Ativar avisos no celular/PC"}
+                        </button>
+                      )}
                     </div>
                   )}
 

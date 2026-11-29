@@ -31,7 +31,14 @@ interface DadosTelemetria {
   }>;
 }
 
-export const TEMPLATE_HOJE_MARKDOWN = `### ⚡ Portal Mais Rápido, Fluido e Inteligente!
+export const TEMPLATE_HOJE_MARKDOWN = `### 🔔 Avisos no Celular & PC (Web Push)!
+📲 **Ative no Sininho:** Abra o sino de notificações no topo do Portal e toque em **Ativar avisos no celular/PC** para receber alertas mesmo com o site fechado.
+⚡ **XP, Badges & Devoluções:** Seja avisado na hora quando ganhar XP, conquistar uma badge ou quando uma tarefa precisar de ajuste.
+⏰ **Lembretes Inteligentes:** Receba um resumo automático quando tiver missões pendentes ou novas atividades da semana liberadas!
+
+---
+
+### ⚡ Portal Mais Rápido, Fluido e Inteligente!
 🎯 **Card Próximo Passo & Alertas:** Seu próximo desafio aberto aparece em destaque direto no Cockpit, além de alertas imediatos para missões que precisem de correção.
 🔥 **Barra de Evolução Reta Final:** Acompanhe exatamente sua porcentagem e quantos XP faltam para desbloquear a próxima patente.
 ✨ **Transições Fluidas & Skeletons:** Fim das telas de espera giratórias, entrada em cascata nas missões, expansão suave dos cards e celebração ao concluir entregas e certificados!

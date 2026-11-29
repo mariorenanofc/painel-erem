@@ -7,6 +7,10 @@
     {
       "path": "/api/cron/fechar-ciclo?tipo=mensal",
       "schedule": "0 3 1 * *"
+    },
+    {
+      "path": "/api/cron/lembrete-entregas",
+      "schedule": "0 21 * * 3,5"
     }
   ]
 }

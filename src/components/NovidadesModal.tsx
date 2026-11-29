@@ -53,6 +53,19 @@ function extrairEmoji(str: string): { emoji: string; texto: string } {
 
 export const SLIDES_PADRAO_V2_5: SlideNovidade[] = [
   {
+    id: "push-notificacoes-v2-6",
+    icone: "🔔",
+    badge: "Notificações em Tempo Real",
+    badgeCor: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+    titulo: "Avisos no Celular & PC (Web Push)!",
+    subtitulo: "Receba alertas instantâneos de XP, badges, correções e novas missões",
+    itens: [
+      { texto: "📲 **Ative no Sininho:** Abra o sino de notificações no topo do Portal e toque em **Ativar avisos no celular/PC** para receber alertas mesmo com o site fechado." },
+      { texto: "⚡ **XP, Badges & Devoluções:** Seja avisado na hora quando ganhar XP, conquistar uma badge ou quando uma tarefa precisar de ajuste." },
+      { texto: "⏰ **Lembretes Inteligentes:** Receba um resumo automático quando tiver missões pendentes ou novas atividades da semana liberadas!" }
+    ]
+  },
+  {
     id: "ux-fase-7",
     icone: "⚡",
     badge: "Nova Experiência de Uso",

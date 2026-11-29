@@ -2,9 +2,10 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { dbAdmin } from "@/src/lib/firebaseAdmin";
 import { QueryDocumentSnapshot } from "firebase-admin/firestore";
-import { getCachedPortal, setCachedPortal, loadFirestoreConfiguracoes, getCachedModulos, setCachedModulos, getCachedAtividades, setCachedAtividades, getCachedClassDates, setCachedClassDates, loadFirestoreCacheAtividades } from "@/src/lib/cache";
+import { getCachedPortal, setCachedPortal, loadFirestoreConfiguracoes, getCachedModulos, setCachedModulos, getCachedAtividades, setCachedAtividades, getCachedClassDates, setCachedClassDates, loadFirestoreCacheAtividades, loadAvisosTurmaBroadcast } from "@/src/lib/cache";
 import { calcularGamificacao } from "@/src/lib/gamificacao";
-import { CertificadoPFT } from "@/src/types";
+import { turmaCorrespondeAlvo } from "@/src/lib/notificacoesEngine";
+import { CertificadoPFT, Notificacao } from "@/src/types";
 
 interface AtividadePortal {
   id: string;
@@ -236,7 +237,30 @@ export async function GET(request: Request) {
       curtidasRecebidas: (portalView.curtidasRecebidas as number) || 0
     };
 
-    dadosRetorno.notificacoes = pvData.notificacoes as Array<{ id: string, mensagem: string, xp: number, tempo: number, tipo: string }>;
+    const avisosTurma = await loadAvisosTurmaBroadcast(dbAdmin);
+    const avisosFiltrados: Notificacao[] = avisosTurma
+      .filter((a) => turmaCorrespondeAlvo(turmaDoAluno, a.turmaAlvo))
+      .map((a) => ({
+        id: a.id,
+        mensagem: a.mensagem,
+        xp: 0,
+        tempo: a.tempo,
+        tipo: a.tipo,
+        ...(a.atividadeId ? { atividadeId: a.atividadeId } : {}),
+        ...(a.linkAcao ? { linkAcao: a.linkAcao } : {}),
+        subtitulo: a.titulo,
+      }));
+
+    const notifsIndividuais = pvData.notificacoes as Notificacao[];
+    const idsIndividuais = new Set(notifsIndividuais.map((n) => n.id));
+    const combinadas = [
+      ...notifsIndividuais,
+      ...avisosFiltrados.filter((a) => !idsIndividuais.has(a.id)),
+    ]
+      .sort((a, b) => (b.tempo || 0) - (a.tempo || 0))
+      .slice(0, 40);
+
+    dadosRetorno.notificacoes = combinadas;
     dadosRetorno.extratoPix = pvData.extratoPix;
     dadosRetorno.certificadosPFT = (Array.isArray(portalView.certificadosPFT) ? portalView.certificadosPFT : (Array.isArray(aluno.certificadosPFT) ? aluno.certificadosPFT : [])) as CertificadoPFT[];
 

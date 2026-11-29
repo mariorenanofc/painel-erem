@@ -100,6 +100,7 @@ interface PlanejamentoPostBody {
   etapa?: "whatsapp" | "miniprojeto" | "laboratorio" | "salvar_edicao";
   horarioAula?: string;
   observacaoExtra?: string;
+  modeloLab?: "mindmap_ide" | "simulador_abas";
   whatsappMensagem?: string;
   miniprojeto?: CodePenBundle;
   laboratorio?: CodePenBundle;
@@ -286,30 +287,79 @@ RETORNE ESTRITAMENTE UM JSON VÁLIDO (sem markdown fora do JSON) no formato:
         miniprojeto: parsed,
       };
     } else if (etapa === "laboratorio") {
-      const prompt = `Você é o Arquiteto Educacional do TrilhaTech.
-Com base nos slides das aulas (${encontro.aulasStr}) do módulo "${encontro.modulo}", construa um **Laboratório Visual Interativo no formato Mapa Mental + Janela de IDE Realista (VS Code Dark+ com numeração de linhas e syntax highlighting)** para rodar em 100% da largura no CodePen e compartilhar com os alunos após a aula!
+      const modeloLab = body.modeloLab || "mindmap_ide";
 
-SLIDES DAS AULAS:
+      const promptMindmap = `Você é o Arquiteto Educacional Sênior do TrilhaTech.
+Com base nos slides das aulas (${encontro.aulasStr}) do módulo "${encontro.modulo}", construa um **Laboratório Visual Interativo Completo** no padrão **Mapa Mental SVG + Palco Simulador + Janela IDE Realista (VS Code Dark+)** para rodar em 100% da largura no CodePen.
+
+SLIDES E CONTEÚDO DAS AULAS:
 ${slidesTextos.join("\n\n")}
 
-REQUISITOS OBRIGATÓRIOS DO LABORATÓRIO:
-1. Layout Dark Moderno (#0b1120 fundo, #111827 container, #0f172a painéis, destaque #38bdf8 / #f59e0b) com 2 colunas:
-   - Coluna Esquerda: Mapa Mental com nó central do módulo, pilares das 2 aulas e nós clicáveis conectados por linhas SVG auto-ajustáveis (desenharConexoes() + resize listener).
-   - Coluna Direita: Painel interativo (chips/botões que manipulam uma demonstração visual ao vivo do conteúdo da aula) + Janela IDE estilo VS Code Dark+ (3 bolinhas vermelho/amarelo/verde, nome do arquivo, botão Copiar, numeração de linhas sincronizada e syntax highlighting colorido).
-2. A aba HTML do CodePen deve conter apenas a marcação interna (sem <html>/<head>/<body>), a aba CSS todo o estilo responsivo, e a aba JS toda a lógica interativa + inicialização automática do primeiro nó!
-3. Retorne ESTRITAMENTE um JSON válido neste formato:
+SIGA RIGOROSAMENTE ESTA ARQUITETURA DE REFERÊNCIA (ADAPTANDO TODO O TEMA, NÓS, SIMULADORES E CÓDIGOS PARA AS AULAS ${encontro.aulasStr} DE "${encontro.modulo}"):
+
+1. **HTML (apenas conteúdo interno, sem <html>/<head>/<body>):**
+   - Container \`.mindmap-app\` com \`.top-header\` (h1 + subtítulo + \`.badge-aula#badge-aula-topo\`).
+   - \`.workspace\` (2 colunas: 1.25fr 1.1fr):
+     - Esquerda: \`section.mapa-container#mapa-container\` com \`svg.conexoes-svg#conexoes-svg\` + \`.mindmap-tree\` contendo:
+       - \`.branch-side.branch-left\`: 3 botões \`.node.node-leaf.leaf-a\` (da 1ª aula) + 1 \`.node.node-pilar.pilar-a\`.
+       - \`.center-col\`: 1 \`.node.node-center#no-centro\`.
+       - \`.branch-side.branch-right\`: 1 \`.node.node-pilar.pilar-b\` + 3 botões \`.node.node-leaf.leaf-b\` (da 2ª aula, ou se for 1 aula só, divida em 2 pilares conceituais da aula!).
+     - Direita: \`aside.lab-panel\` com \`.lab-header-row\` (\`#lab-tag\`, \`#lab-eixo\`), \`h2#lab-titulo\`, \`p.lab-conceito#lab-conceito\`, \`div.lab-interativo#lab-interativo\`, e \`.ide-window\` (3 bolinhas red/yellow/green, \`#ide-filename\`, botão \`copiarCodigoIDE()\`, \`#ide-lines\` e \`<pre class="ide-code-area"><code id="lab-codigo"></code></pre>\`).
+
+2. **CSS (completo, responsivo, Dark+):**
+   - Fundo \`#0b1120\`, card \`.mindmap-app\` \`#111827\`, \`.mapa-container\` gradiente radial \`#1e293b -> #0f172a\`, \`.node-center\` gradiente indigo \`#6366f1 -> #4f46e5\`, \`.pilar-a\` âmbar \`#78350f/#f59e0b\`, \`.pilar-b\` azul \`#0c4a6e/#38bdf8\`, estados \`.active\` com glow.
+   - \`.chip-row\` e \`.chip-btn\` (botões interativos dentro de \`#lab-interativo\`).
+   - Palco visual interativo realista dentro de \`#lab-interativo\` (ex: se for JS, esteira de valores/objetos/console/DOM ao vivo; se for CSS/HTML, grade/preview ao vivo!).
+   - \`.ide-window\` estilo VS Code Dark+ (\`#1e1e1e\`, header \`#252526\`, \`.ide-line-numbers\`, classes \`.tok-selector\`, \`.tok-prop\`, \`.tok-val\`, \`.tok-num\`, \`.tok-comment\`).
+   - Media queries \`@media (max-width: 1150px)\` e \`@media (max-width: 680px)\`.
+
+3. **JS (100% funcional, sem erros de sintaxe):**
+   - \`renderizarCodigoIDE(nomeArquivo, codigoFonte)\`: atualiza \`#ide-filename\`, gera numeração de linhas sincronizada em \`#ide-lines\` e aplica syntax highlighting em passagem única sem quebrar HTML.
+   - \`copiarCodigoIDE()\`: copia \`codigoBrutoAtual\` e muda o botão para "✅ Copiado!" por 1.5s.
+   - \`desenharConexoes()\`: calcula \`getBoundingClientRect()\` de todos os nós ligados e desenha curvas Bézier SVG (\`M x1 y1 C meioX y1, meioX y2, x2 y2\`) + \`window.addEventListener("resize", desenharConexoes)\`.
+   - \`selecionarNo(tipo, elemento)\`: para CADA UM dos **6 nós folha**, injeta conceito didático rico em \`#lab-conceito\`, monta controles interativos (\`.chip-btn\` com cenários clicáveis que alteram o palco visual E atualizam o código na IDE em tempo real!), e chama \`setTimeout(desenharConexoes, 50)\`.
+   - Inicialização automática no final: seleciona o primeiro nó e chama \`window.addEventListener("load", desenharConexoes)\`.
+
+4. **Roteiro de Sala (\`roteiroSala\`):**
+   - Escreva um roteiro detalhado em tópicos (Ramo Esquerdo e Ramo Direito) explicando exatamente o que o professor deve clicar e falar em cada nó durante a apresentação em sala.
+
+RETORNE ESTRITAMENTE UM JSON VÁLIDO:
 {
-  "titulo": "Mapa Mental Interativo: [Tema das Aulas]",
-  "explicacao": "Resumo do que o laboratório demonstra na prática.",
-  "html": "Código HTML completo da aba HTML do CodePen",
-  "css": "Código CSS completo da aba CSS do CodePen",
-  "js": "Código JavaScript completo da aba JS do CodePen",
-  "roteiroSala": "Roteiro rápido de apresentação em sala explicando cada nó do mapa mental"
+  "titulo": "Mapa Mental Interativo: [Tema das Aulas ${encontro.aulasStr}]",
+  "explicacao": "Resumo em 2 frases do que o laboratório visual demonstra.",
+  "html": "HTML completo da aba HTML do CodePen",
+  "css": "CSS completo da aba CSS do CodePen",
+  "js": "JS completo da aba JS do CodePen",
+  "roteiroSala": "Roteiro rápido de apresentação em sala nó por nó"
+}`;
+
+      const promptSimulador = `Você é o Arquiteto Educacional Sênior do TrilhaTech.
+Com base nos slides das aulas (${encontro.aulasStr}) do módulo "${encontro.modulo}", construa um **Laboratório Prático em Abas (Simulador Interativo com 2 Painéis por Aula)** para rodar no CodePen!
+
+SLIDES E CONTEÚDO DAS AULAS:
+${slidesTextos.join("\n\n")}
+
+SIGA RIGOROSAMENTE ESTA ARQUITETURA DE REFERÊNCIA:
+1. **HTML (sem <html>/<head>/<body>):**
+   - \`.app-container\` com \`header\` escuro (\`#0f172a\`), \`h1\`, \`nav.tabs-nav\` com 2 botões (\`.tab-btn.active\` para a 1ª aula/bloco e \`.tab-btn\` para a 2ª aula/bloco) e \`p#header-subtitulo\`.
+   - Duas \`<section>\` (\`.modulo-ativo\` e \`.modulo-oculto\`), cada uma com \`.grid-2-cols\` contendo 2 \`.panel-card\` (borda superior colorida \`.border-orange\`, \`.border-blue\`, \`.border-purple\`, \`.border-emerald\`).
+   - Dentro de cada \`.panel-card\`: \`.panel-head\` (h2 + \`.badge-tag\`), área de visualização ao vivo (ex: pílulas/esteira/inspetor/preview), grupo de botões interativos (\`.btn-group\` com \`strong\` + \`small\`), \`.feedback-box\` explicando o resultado de cada clique, e abaixo das 2 colunas um \`.codigo-container\` (\`<pre><code>\`) que atualiza o código exibido a cada clique!
+2. **CSS:** Fundo claro \`#f1f5f9\`, container branco arredondado, cards com borda superior colorida, áreas de simulação escuras \`#1e293b\`/\`#0f172a\` com alto contraste e responsivo (\`@media (max-width: 950px)\`).
+3. **JS:** \`trocarAula()\`, funções interativas para cada botão atualizando a visualização ao vivo, a \`.feedback-box\` com explicação didática (incluindo pegadinhas comuns!) e o bloco de código, mais inicialização automática no final.
+
+RETORNE ESTRITAMENTE UM JSON VÁLIDO:
+{
+  "titulo": "Laboratório Prático: Aulas ${encontro.aulasStr} (${encontro.modulo})",
+  "explicacao": "Resumo em 2 frases do simulador.",
+  "html": "HTML completo da aba HTML do CodePen",
+  "css": "CSS completo da aba CSS do CodePen",
+  "js": "JS completo da aba JS do CodePen",
+  "roteiroSala": "Roteiro rápido de apresentação em sala explicando cada painel e botão"
 }`;
 
       const textoResp = await gerarComFallback(
         ai,
-        prompt,
+        modeloLab === "simulador_abas" ? promptSimulador : promptMindmap,
         ["gemini-3.8-flash", "gemini-3.1-flash-lite"],
         true
       );

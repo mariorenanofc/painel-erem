@@ -92,6 +92,7 @@ export default function PlanejamentoPage() {
 
   const [horarioAula, setHorarioAula] = useState("13h");
   const [observacaoExtra, setObservacaoExtra] = useState("");
+  const [modeloLab, setModeloLab] = useState<"mindmap_ide" | "simulador_abas">("mindmap_ide");
   const [gerandoEtapa, setGerandoEtapa] = useState<string | null>(null);
   const [salvandoEdicao, setSalvandoEdicao] = useState(false);
 
@@ -178,6 +179,7 @@ export default function PlanejamentoPage() {
           etapa,
           horarioAula,
           observacaoExtra,
+          modeloLab,
         }),
       });
       const data = (await res.json()) as {
@@ -577,7 +579,20 @@ export default function PlanejamentoPage() {
                           )}
                         </div>
 
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {abaAtiva === "laboratorio" && (
+                            <select
+                              value={modeloLab}
+                              onChange={(e) =>
+                                setModeloLab(e.target.value as "mindmap_ide" | "simulador_abas")
+                              }
+                              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none focus:border-indigo-500"
+                            >
+                              <option value="mindmap_ide">🧠 Mapa Mental + IDE VS Code</option>
+                              <option value="simulador_abas">🧪 Simulador em Abas (Painéis)</option>
+                            </select>
+                          )}
+
                           {bundleAtivo && (
                             <button
                               type="button"

@@ -187,6 +187,22 @@ export async function POST(req: Request) {
       })
     );
 
+    // Busca detalhes das aulas anteriores na Matriz para uma Recapitulação Rápida fiel
+    let detalhesAulasAnteriores = "";
+    const ultimoAnterior = encontrosAnteriores[encontrosAnteriores.length - 1];
+    if (ultimoAnterior) {
+      const matrizAnterior = await buscarAulasNaMatriz(
+        ultimoAnterior.modulo,
+        ultimoAnterior.aulasNumeros
+      );
+      detalhesAulasAnteriores = matrizAnterior
+        .map(
+          (ma) =>
+            `Aula ${ma.numeroAula} (${ma.objetoConhecimento}): ${ma.conteudos.replace(/\s+/g, " ")}`
+        )
+        .join(" | ");
+    }
+
     const aulasAnterioresResumo = encontrosAnteriores.map(
       (ea) => `${ea.data} — Aulas ${ea.aulasStr} (${ea.modulo})`
     );
@@ -219,6 +235,7 @@ DADOS DO ENCONTRO:
 - Observação do Cronograma: ${encontro.observacao || "Nenhuma"}
 - Metodologia / Atividades: ${encontro.metodologia || "Normal"}
 - Aulas Anteriores (para recapitulação): ${aulasAnterioresResumo.join(" | ") || "Início do módulo"}
+- Conteúdos Reais das Aulas Anteriores (use na Recapitulação Rápida!): ${detalhesAulasAnteriores || "Primeiro encontro do módulo"}
 - Próximos Encontros (para saber se é reta final/fim de módulo): ${aulasFuturasResumo.join(" | ") || "Últimos encontros do ciclo"}
 - Gabaritos Liberados no Portal: ${gabaritosLiberadosCount} atividade(s) com gabarito liberado
 - Observação Extra do Tutor: ${obsExtra || "Nenhuma"}
@@ -231,9 +248,10 @@ REGRAS OBRIGATÓRIAS DE FORMATAÇÃO WHATSAPP:
 2. Siga esta estrutura exata:
    - Título de abertura: 🚀 *AULA DE HOJE (Às ${horario}) | ${encontro.turma.toUpperCase()} - [TEMA PRINCIPAL EM MAIÚSCULO]* 💻📐
    - Saudação empolgada falando do encontro de hoje e das aulas (${encontro.aulasStr}).
-   - 🔄 *Recapitulação Rápida:* (1 parágrafo curto conectando com o que viram nas aulas anteriores).
-   - Blocos numerados e claros (📍 *1. ...*, 🎯 *2. ...*, 🎮 *3. Prática / Miniprojeto:* se houver).
-   - 🚨 *AVISOS SUPER IMPORTANTES:* 🚨 (Encontro presencial/horário; se estiver perto do fim do módulo ou com gabaritos liberados > 0, avise que o gabarito de entregas está liberado para regularizar atrasos!).
+   - 🔄 *Recapitulação Rápida (Aulas anteriores):* (1 parágrafo curto citando exatamente os conceitos/métodos/propriedades vistos no encontro anterior, usando crase \`codigo\`).
+   - Blocos numerados e ricos em detalhes extraídos DOS SLIDES DE HOJE (📍 *1. [Tema Aula X] (Aula X):*, 🎯 *2. [Tema Aula Y] (Aula Y):*, 🎮 *3. Prática / Miniprojeto / Ferramentas:* se houver nos slides ou metodologia):
+     * OBRIGATÓRIO listar dentro de cada bloco **2 a 4 tópicos com bullet (\`* \`)** destacando os **nomes exatos das propriedades, métodos, funções, tags ou ferramentas** presentes no \`CONTEÚDO DOS SLIDES DE HOJE\` entre crases (ex: \`* \\\`grid-column-start\\\` e \\\`grid-column-end\\\`: explicação objetiva...\` ou \`* \\\`Object.keys()\\\`: explicação objetiva...\`). Nunca seja vago ou genérico!
+   - 🚨 *AVISOS SUPER IMPORTANTES:* 🚨 (Encontro presencial/horário; se for reta final/últimas aulas no cronograma, destaque isso; se Gabaritos Liberados > 0, avise que o *gabarito de entregas já está liberado* para colocarem as atividades em atraso em dia!).
    - Fechamento curto motivacional ("Nos vemos daqui a pouco no laboratório! Bora codar! 🔥👊").
 3. Não invente placeholders como [NOME]. Entregue o texto pronto para copiar e colar.`;
 

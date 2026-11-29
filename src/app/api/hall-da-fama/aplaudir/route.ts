@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { dbAdmin } from "@/src/lib/firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
 import { invalidatePortalCache, invalidateVeteranosCache } from "@/src/lib/cache";
+import { emitirNotificacaoAluno } from "@/src/lib/notificacoesEngine";
+import type { PushSubscriptionRecord } from "@/src/types";
 
 export const maxDuration = 10;
 export const dynamic = "force-dynamic";
@@ -101,18 +103,23 @@ export async function POST(request: Request) {
         },
         lastUpdated: timestamp
       }, { merge: true });
+    });
 
-      // Notificar o formando no portal_views
-      const portalViewRef = dbAdmin.collection("portal_views").doc(matriculaDestinatario);
-      transaction.set(portalViewRef, {
-        notificacoes: FieldValue.arrayUnion({
-          id: aplausoId,
-          mensagem: "Você recebeu aplausos calorosos no Hall da Fama! 👏",
-          xp: 0,
-          tempo: timestamp,
-          tipo: "APLAUSO"
-        })
-      }, { merge: true });
+    const destData = destDoc.data() as Record<string, unknown> | undefined;
+    const destSubs = Array.isArray(destData?.pushSubscriptions)
+      ? (destData.pushSubscriptions as PushSubscriptionRecord[])
+      : [];
+
+    await emitirNotificacaoAluno({
+      matricula: matriculaDestinatario,
+      categoria: "xp_badge",
+      tituloPush: "👏 Aplausos no Hall da Fama!",
+      mensagem: "Você recebeu aplausos calorosos no seu memorial do Hall da Fama!",
+      tipo: "APLAUSO",
+      xp: 0,
+      idUnico: aplausoId,
+      linkAcao: "/hall-da-fama",
+      pushSubscriptions: destSubs,
     });
 
     invalidatePortalCache(matriculaDestinatario);

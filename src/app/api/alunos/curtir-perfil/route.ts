@@ -1,5 +1,7 @@
 import { invalidatePortalCache,  } from "@/src/lib/cache";
 import { NextResponse } from "next/server";
+import { emitirNotificacaoAluno } from "@/src/lib/notificacoesEngine";
+import type { PushSubscriptionRecord } from "@/src/types";
 const GOOGLE_API_URL = process.env.NEXT_PUBLIC_GOOGLE_API_URL;
 import { dbAdmin } from "@/src/lib/firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
@@ -84,6 +86,23 @@ export async function POST(request: Request) {
     });
 
     invalidatePortalCache(matriculaRemetente);
+    const destData = destDoc.data() as Record<string, unknown> | undefined;
+    const destSubs = Array.isArray(destData?.pushSubscriptions)
+      ? (destData.pushSubscriptions as PushSubscriptionRecord[])
+      : [];
+
+    await emitirNotificacaoAluno({
+      matricula: matriculaDestinatario,
+      categoria: "xp_badge",
+      tituloPush: "❤️ Nova Curtida no Perfil!",
+      mensagem: "Alguém curtiu o seu perfil no Portal TrilhaTech!",
+      tipo: "LIKE",
+      xp: 0,
+      idUnico: `like-push-${timestamp}`,
+      linkAcao: "/portal",
+      pushSubscriptions: destSubs,
+    });
+
     invalidatePortalCache(matriculaDestinatario);
 
     return NextResponse.json({ status: "sucesso", mensagem: "Perfil curtido com sucesso!" });

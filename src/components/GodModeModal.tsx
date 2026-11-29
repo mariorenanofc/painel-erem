@@ -515,7 +515,7 @@ export default function GodModeModal({
                           </div>
                           <div className={`p-3 rounded-xl flex items-center gap-3 text-sm font-bold ${regrasFechamento.modulosEncerrados ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400' : 'bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-400'}`}>
                             <span>{regrasFechamento.modulosEncerrados ? '✅' : '❌'}</span>
-                            <span>Módulos Encerrados ({regrasFechamento.missaoPendenteCount} missões abertas)</span>
+                            <span>Módulos Encerrados ({regrasFechamento.missaoPendenteCount} módulo(s) ainda aberto(s))</span>
                           </div>
                         </div>
                       )}

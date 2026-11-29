@@ -5,7 +5,7 @@ import { invalidatePortalCache, invalidateRankingCache, invalidateConfigCache, c
 import { executarFechamentoCiclo, executarEstornoCiclo, verificarEFecharCiclosPendentes } from "@/src/lib/ciclosEngine";
 import { Transaction, FieldValue, FieldPath, QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { cookies } from "next/headers";
-import { getRankingKeys } from "@/src/lib/dateUtils";
+import { getRankingKeys, getDataBrasilia } from "@/src/lib/dateUtils";
 
 const GOOGLE_API_URL = process.env.NEXT_PUBLIC_GOOGLE_API_URL
   ? process.env.NEXT_PUBLIC_GOOGLE_API_URL.replace(/^["']|["']$/g, "").trim()
@@ -1285,13 +1285,11 @@ export async function POST(request: Request) {
         }
       }
     } else if (requestAction === "verificar_regras_fechamento") {
-      const dataAtual = new Date();
-      dataAtual.setHours(dataAtual.getHours() - 3); // BRT
-      const mesAtual = dataAtual.getMonth();
-      const mesDezembro = mesAtual === 11;
+      const br = getDataBrasilia(new Date());
+      const mesDezembro = br.mes === 12;
 
       // 2. Check Sorteio no ano atual
-      const anoAtualStr = String(dataAtual.getFullYear());
+      const anoAtualStr = String(br.ano);
       const rifasSnap = await dbAdmin.collection("rifa_bilhetes")
         .where("status", "==", "SORTEADO_GANHADOR")
         .get();
@@ -1307,10 +1305,16 @@ export async function POST(request: Request) {
         }
       });
 
-      // 3. Check Missões (Não pode haver statusPublicacao == "Publicada")
-      const cachedAtivsFechamento = await loadFirestoreCacheAtividades(dbAdmin);
-      const missaoPendenteCount = cachedAtivsFechamento?.atividades ? cachedAtivsFechamento.atividades.filter(a => String(a.statusPublicacao || "Publicada").trim() === "Publicada").length : 0;
-      const modulosEncerrados = missaoPendenteCount === 0;
+      // 3. Check Módulos (Verifica se os módulos em controle_modulos já foram encerrados)
+      const modulosSnap = await dbAdmin.collection("controle_modulos").get();
+      let modulosAbertosCount = 0;
+      modulosSnap.forEach((doc: QueryDocumentSnapshot) => {
+        const st = String(doc.data()?.status || doc.data()?.statusMod || "Aberto").trim().toLowerCase();
+        if (st === "aberto" || st.includes("recupera")) {
+          modulosAbertosCount++;
+        }
+      });
+      const modulosEncerrados = modulosAbertosCount === 0;
 
       result = {
         status: "sucesso",
@@ -1318,7 +1322,7 @@ export async function POST(request: Request) {
           mesDezembro,
           sorteioRealizado,
           modulosEncerrados,
-          missaoPendenteCount
+          missaoPendenteCount: modulosAbertosCount
         }
       };
 
@@ -1487,10 +1491,19 @@ export async function POST(request: Request) {
           await batch.commit();
         }
 
-        // Atualizar ano letivo oficial nas configurações
+        // Atualizar ano letivo oficial e pausar ciclos semanais/mensais automaticamente nas férias
+        // (O tutor pode reativar manualmente a qualquer momento em Configurações -> Ciclos)
         await dbAdmin.collection("configuracoes").doc("geral").set(
           {
             ANO_LETIVO_ATUAL: anoAtual + 1,
+          },
+          { merge: true }
+        );
+
+        await dbAdmin.collection("configuracoes").doc("REGRAS_CICLOS").set(
+          {
+            semanal: { ativo: false },
+            mensal: { ativo: false },
           },
           { merge: true }
         );
@@ -1500,6 +1513,7 @@ export async function POST(request: Request) {
         invalidateAdminAlunosCache();
         invalidateVeteranosCache();
         invalidateConfigCache();
+        invalidateRegrasCiclosCache();
         await Promise.all([
           refreshAlunosAtivosSnapshot(dbAdmin),
           refreshFirestoreCacheAtividades(dbAdmin),

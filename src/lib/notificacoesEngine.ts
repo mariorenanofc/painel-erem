@@ -1,4 +1,4 @@
-import webpush, { WebPushError } from "web-push";
+import { setVapidDetails, sendNotification, WebPushError } from "web-push";
 import { dbAdmin } from "./firebaseAdmin";
 import {
   getAlunosAtivosSnapshot,
@@ -36,7 +36,7 @@ function ensureVapidConfigured(): boolean {
     return false;
   }
 
-  webpush.setVapidDetails(subject, publicKey, privateKey);
+  setVapidDetails(subject, publicKey, privateKey);
   vapidConfigured = true;
   return true;
 }
@@ -91,7 +91,7 @@ async function enviarPushParaDispositivos(
   await Promise.allSettled(
     subscriptions.map(async (sub) => {
       try {
-        await webpush.sendNotification(
+        await sendNotification(
           {
             endpoint: sub.endpoint,
             expirationTime: sub.expirationTime ?? null,

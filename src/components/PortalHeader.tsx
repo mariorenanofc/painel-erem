@@ -6,6 +6,36 @@ import { motion, AnimatePresence } from "framer-motion";
 import { PortalHeaderProps } from "../types";
 import Tooltip from "./ui/Tooltip";
 import { useToast } from "../contexts/ToastContext";
+import PushGuiaModal, { PlataformaPushGuia } from "./PushGuiaModal";
+
+function detectarIsIos(): boolean {
+  if (typeof window === "undefined") return false;
+  const ua = window.navigator.userAgent;
+  return (
+    /iPad|iPhone|iPod/.test(ua) ||
+    (window.navigator.platform === "MacIntel" && window.navigator.maxTouchPoints > 1)
+  );
+}
+
+function detectarIsStandalone(): boolean {
+  if (typeof window === "undefined") return false;
+  const nav = window.navigator as Navigator & { standalone?: boolean };
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    nav.standalone === true
+  );
+}
+
+function detectarPlataformaGuia(): PlataformaPushGuia {
+  if (typeof window === "undefined") return "desktop";
+  if (detectarIsIos()) {
+    return detectarIsStandalone() ? "ios_bloqueado" : "ios_safari";
+  }
+  if (/Android/i.test(window.navigator.userAgent)) {
+    return "android";
+  }
+  return "desktop";
+}
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -44,9 +74,11 @@ export default function PortalHeader({
 
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [pushStatus, setPushStatus] = useState<
-    "carregando" | "indisponivel" | "negado" | "ativo" | "inativo"
+    "carregando" | "indisponivel" | "ios_precisa_instalar" | "negado" | "ativo" | "inativo"
   >("carregando");
   const [processandoPush, setProcessandoPush] = useState(false);
+  const [guiaPushAberto, setGuiaPushAberto] = useState(false);
+  const [plataformaGuia, setPlataformaGuia] = useState<PlataformaPushGuia>("desktop");
 
   const menuRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
@@ -75,17 +107,24 @@ export default function PortalHeader({
 
   useEffect(() => {
     const verificarPush = async () => {
-      if (
-        typeof window === "undefined" ||
-        !("serviceWorker" in navigator) ||
-        !("PushManager" in window) ||
-        !process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
-      ) {
+      if (typeof window === "undefined" || !process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) {
+        setPushStatus("indisponivel");
+        return;
+      }
+
+      if (detectarIsIos() && !detectarIsStandalone()) {
+        setPlataformaGuia("ios_safari");
+        setPushStatus("ios_precisa_instalar");
+        return;
+      }
+
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
         setPushStatus("indisponivel");
         return;
       }
 
       if (Notification.permission === "denied") {
+        setPlataformaGuia(detectarPlataformaGuia());
         setPushStatus("negado");
         return;
       }
@@ -364,10 +403,30 @@ export default function PortalHeader({
                             {processandoPush ? "..." : "Desativar"}
                           </button>
                         </>
+                      ) : pushStatus === "ios_precisa_instalar" ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPlataformaGuia("ios_safari");
+                            setGuiaPushAberto(true);
+                            setNotificacoesAbertas(false);
+                          }}
+                          className="cursor-pointer w-full py-2 px-3 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 text-white text-xs font-bold shadow-sm transition-all active:scale-95"
+                        >
+                          📱 Instalar App para Avisos (iPhone)
+                        </button>
                       ) : pushStatus === "negado" ? (
-                        <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                          ⚠️ Notificações bloqueadas nas permissões do navegador
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPlataformaGuia(detectarPlataformaGuia());
+                            setGuiaPushAberto(true);
+                            setNotificacoesAbertas(false);
+                          }}
+                          className="cursor-pointer w-full py-2 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-bold transition-all active:scale-95 text-left"
+                        >
+                          ⚠️ Notificações bloqueadas — Ver como liberar →
+                        </button>
                       ) : (
                         <button
                           type="button"
@@ -669,6 +728,23 @@ export default function PortalHeader({
           </div>
         </div>
       </div>
+
+      <PushGuiaModal
+        isOpen={guiaPushAberto}
+        onClose={() => setGuiaPushAberto(false)}
+        plataformaInicial={plataformaGuia}
+        onVerificarNovamente={async () => {
+          if (typeof Notification !== "undefined" && Notification.permission !== "denied") {
+            await ativarPush();
+            setGuiaPushAberto(false);
+          } else {
+            toast(
+              "Ainda aparece bloqueado no navegador. Siga os 3 passos e recarregue a página.",
+              "warning"
+            );
+          }
+        }}
+      />
     </header>
   );
 }

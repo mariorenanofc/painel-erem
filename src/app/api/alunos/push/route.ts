@@ -92,8 +92,17 @@ export async function POST(req: Request) {
 
     const filtradas = atuais.filter((s) => s.endpoint !== novoRegistro.endpoint);
     const atualizadas = [novoRegistro, ...filtradas].slice(0, MAX_DEVICES_POR_ALUNO);
+    const turmaAluno = String(data.turmaTrilha || data.turma || "");
 
-    await alunoRef.update({ pushSubscriptions: atualizadas });
+    await Promise.all([
+      alunoRef.update({ pushSubscriptions: atualizadas }),
+      dbAdmin.collection("push_subscriptions").doc(matricula).set({
+        matricula,
+        turma: turmaAluno,
+        pushSubscriptions: atualizadas,
+        atualizadoEm: Date.now(),
+      }),
+    ]);
     invalidateAdminAlunosCache();
     invalidatePortalCache(matricula);
 
@@ -132,7 +141,24 @@ export async function DELETE(req: Request) {
       : [];
 
     const restantes = atuais.filter((s) => s.endpoint !== endpoint);
-    await alunoRef.update({ pushSubscriptions: restantes });
+    const turmaAluno = String(data.turmaTrilha || data.turma || "");
+
+    if (restantes.length === 0) {
+      await Promise.all([
+        alunoRef.update({ pushSubscriptions: [] }),
+        dbAdmin.collection("push_subscriptions").doc(matricula).delete().catch(() => {}),
+      ]);
+    } else {
+      await Promise.all([
+        alunoRef.update({ pushSubscriptions: restantes }),
+        dbAdmin.collection("push_subscriptions").doc(matricula).set({
+          matricula,
+          turma: turmaAluno,
+          pushSubscriptions: restantes,
+          atualizadoEm: Date.now(),
+        }),
+      ]);
+    }
     invalidateAdminAlunosCache();
     invalidatePortalCache(matricula);
 

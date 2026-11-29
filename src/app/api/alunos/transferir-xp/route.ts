@@ -1,4 +1,5 @@
 import { invalidatePortalCache } from "@/src/lib/cache";
+import { emitirNotificacaoAluno } from "@/src/lib/notificacoesEngine";
 import { NextResponse } from "next/server";
 import { QueryDocumentSnapshot, Transaction, FieldValue } from "firebase-admin/firestore";
 const GOOGLE_API_URL = process.env.NEXT_PUBLIC_GOOGLE_API_URL
@@ -256,6 +257,17 @@ export async function POST(request: Request) {
 
     invalidatePortalCache(matriculaOrigem);
     invalidatePortalCache(matriculaDestino);
+
+    await emitirNotificacaoAluno({
+      matricula: matriculaDestino,
+      categoria: "xp_badge",
+      tituloPush: `💸 +${quantidade} XP via PIX!`,
+      mensagem: `Recebeu ${quantidade} XP de ${matriculaOrigem}: ${motivo}`,
+      tipo: "PIX",
+      xp: quantidade,
+      idUnico: `pix-${Date.now()}-${matriculaDestino}`,
+      linkAcao: "/portal",
+    });
 
     return NextResponse.json({ status: "sucesso", mensagem: `Pix realizado com sucesso! Enviados ${quantidade} XP.` });
 

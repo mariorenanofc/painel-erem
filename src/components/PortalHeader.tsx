@@ -5,6 +5,7 @@ import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { PortalHeaderProps } from "../types";
 import Tooltip from "./ui/Tooltip";
+import { useToast } from "../contexts/ToastContext";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -36,6 +37,7 @@ export default function PortalHeader({
   onAbrirMissaoPorId,
   temNovidadeNaoLida = false,
 }: PortalHeaderProps) {
+  const { toast } = useToast();
   const [menuAberto, setMenuAberto] = useState(false);
   const [notificacoesAbertas, setNotificacoesAbertas] = useState(false);
   const [ultimoVisto, setUltimoVisto] = useState<number>(0);
@@ -101,6 +103,25 @@ export default function PortalHeader({
       verificarPush();
     }
   }, [matricula]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+
+    const handleSwMessage = (event: MessageEvent) => {
+      const data = event.data as {
+        type?: string;
+        payload?: { title?: string; body?: string };
+      };
+      if (data?.type === "TRILHATECH_PUSH" && data.payload?.body) {
+        toast(data.payload.body, "info", data.payload.title || "Portal TrilhaTech");
+      }
+    };
+
+    navigator.serviceWorker.addEventListener("message", handleSwMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener("message", handleSwMessage);
+    };
+  }, [toast]);
 
   const ativarPush = async () => {
     const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;

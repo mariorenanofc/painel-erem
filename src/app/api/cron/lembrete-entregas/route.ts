@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     const forcar = searchParams.get("forcar") === "1";
     const regras = await loadRegrasNotificacoes(dbAdmin);
 
-    if (!regras.ativo || !regras.cobrancaAutomatica.ativo) {
+    if (!forcar && (!regras.ativo || !regras.cobrancaAutomatica.ativo)) {
       return NextResponse.json({
         status: "ignorado",
         motivo: "Cobrança automática ou motor de notificações desativado.",
@@ -83,8 +83,21 @@ export async function GET(request: Request) {
       return NextResponse.json({ status: "sucesso", notificados: 0 });
     }
 
-    // 3. Ler portal_views em lotes via getAll (1 leitura por aluno ativo, sem scan global)
+    // 3. Ler portal_views em lotes via getAll e subscriptions ativas em push_subscriptions
     const pvMap = new Map<string, Record<string, { status?: string }>>();
+    const pushSubsMap = new Map<string, PushSubscriptionRecord[]>();
+
+    const pushSnap = await dbAdmin.collection("push_subscriptions").get();
+    pushSnap.forEach((doc) => {
+      const d = doc.data() as Record<string, unknown>;
+      const subs = Array.isArray(d.pushSubscriptions)
+        ? (d.pushSubscriptions as PushSubscriptionRecord[])
+        : [];
+      if (subs.length > 0) {
+        pushSubsMap.set(doc.id, subs);
+      }
+    });
+
     const refs = alunosAtivos.map((a) =>
       dbAdmin.collection("portal_views").doc(String(a.matricula || a.id))
     );
@@ -137,9 +150,7 @@ export async function GET(request: Request) {
       }
 
       const nomeCurto = String(aluno.nome || "Dev").split(" ")[0];
-      const subs = Array.isArray(aluno.pushSubscriptions)
-        ? (aluno.pushSubscriptions as PushSubscriptionRecord[])
-        : [];
+      const subs = pushSubsMap.get(mat) || [];
 
       const res = await emitirNotificacaoAluno({
         matricula: mat,
@@ -147,7 +158,9 @@ export async function GET(request: Request) {
         tituloPush: "⏰ Lembrete de Missões",
         mensagem: `Ei ${nomeCurto}, você tem ${partes.join(" e ")} no Portal TrilhaTech!`,
         tipo: "COBRANCA",
-        idUnico: `cobranca_${dataChave}_${mat}`,
+        idUnico: forcar
+          ? `cobranca_manual_${Date.now()}_${mat}`
+          : `cobranca_${dataChave}_${mat}`,
         linkAcao: "/portal",
         pushSubscriptions: subs,
         ignorarRegras: forcar,

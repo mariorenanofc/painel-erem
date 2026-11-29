@@ -19,15 +19,19 @@ interface TutorNotifPostBody {
 
 export async function GET() {
   try {
-    const regras = await loadRegrasNotificacoes(dbAdmin);
-    const alunosAtivos = (await getAlunosAtivosSnapshot(dbAdmin)) || [];
+    const [regras, alunosAtivos, pushSnap] = await Promise.all([
+      loadRegrasNotificacoes(dbAdmin),
+      getAlunosAtivosSnapshot(dbAdmin),
+      dbAdmin.collection("push_subscriptions").get(),
+    ]);
 
     let alunosComPush = 0;
     let totalDispositivos = 0;
 
-    alunosAtivos.forEach((aluno) => {
-      const subs = Array.isArray(aluno.pushSubscriptions)
-        ? (aluno.pushSubscriptions as PushSubscriptionRecord[])
+    pushSnap.forEach((doc) => {
+      const d = doc.data() as Record<string, unknown>;
+      const subs = Array.isArray(d.pushSubscriptions)
+        ? (d.pushSubscriptions as PushSubscriptionRecord[])
         : [];
       if (subs.length > 0) {
         alunosComPush++;
@@ -39,7 +43,7 @@ export async function GET() {
       status: "sucesso",
       regras,
       estatisticas: {
-        totalAlunosAtivos: alunosAtivos.length,
+        totalAlunosAtivos: (alunosAtivos || []).length,
         alunosComPush,
         totalDispositivos,
         vapidConfigurado: Boolean(

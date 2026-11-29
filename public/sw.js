@@ -40,7 +40,18 @@ self.addEventListener("push", (event) => {
     },
   };
 
-  event.waitUntil(self.registration.showNotification(payload.title, options));
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(payload.title, options),
+      self.clients
+        .matchAll({ type: "window", includeUncontrolled: true })
+        .then((clientList) => {
+          clientList.forEach((client) => {
+            client.postMessage({ type: "TRILHATECH_PUSH", payload });
+          });
+        }),
+    ])
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {

@@ -1,7 +1,6 @@
 import { setVapidDetails, sendNotification, WebPushError } from "web-push";
 import { dbAdmin } from "./firebaseAdmin";
 import {
-  getAlunosAtivosSnapshot,
   invalidateAdminAlunosCache,
   invalidateAvisosTurmaCache,
   invalidatePortalCache,
@@ -121,6 +120,14 @@ async function enviarPushParaDispositivos(
       await dbAdmin.collection("alunos").doc(matricula).update({
         pushSubscriptions: restantes,
       });
+      if (restantes.length === 0) {
+        await dbAdmin.collection("push_subscriptions").doc(matricula).delete().catch(() => {});
+      } else {
+        await dbAdmin.collection("push_subscriptions").doc(matricula).set(
+          { pushSubscriptions: restantes, atualizadoEm: Date.now() },
+          { merge: true }
+        );
+      }
       invalidateAdminAlunosCache();
     } catch (pruneErr: unknown) {
       console.error(`[WebPush] Falha ao limpar subscriptions expiradas de ${matricula}:`, pruneErr);
@@ -291,24 +298,27 @@ export async function emitirNotificacaoTurma(
 
     invalidateAvisosTurmaCache();
 
-    // Dispara Push usando o snapshot em cache dos alunos ativos (0 leituras extras por aluno!)
-    const alunosAtivos = (await getAlunosAtivosSnapshot(dbAdmin)) || [];
+    // Dispara Push apenas para os alunos que habilitaram Web Push (1 leitura por opt-in)
     let totalPush = 0;
 
     if (ensureVapidConfigured()) {
-      const alvos = alunosAtivos.filter((aluno) => {
-        const turma = String(aluno.turmaTrilha || aluno.turma || "");
-        const subs = Array.isArray(aluno.pushSubscriptions)
-          ? (aluno.pushSubscriptions as PushSubscriptionRecord[])
+      const pushSnap = await dbAdmin.collection("push_subscriptions").get();
+      const alvos: Array<{ mat: string; subs: PushSubscriptionRecord[] }> = [];
+
+      pushSnap.forEach((doc) => {
+        const d = doc.data() as Record<string, unknown>;
+        const mat = String(d.matricula || doc.id || "");
+        const turma = String(d.turma || "");
+        const subs = Array.isArray(d.pushSubscriptions)
+          ? (d.pushSubscriptions as PushSubscriptionRecord[])
           : [];
-        return subs.length > 0 && turmaCorrespondeAlvo(turma, params.turmaAlvo);
+        if (mat && subs.length > 0 && turmaCorrespondeAlvo(turma, params.turmaAlvo)) {
+          alvos.push({ mat, subs });
+        }
       });
 
       await Promise.allSettled(
-        alvos.map(async (aluno) => {
-          const mat = String(aluno.matricula || aluno.id || "");
-          const subs = aluno.pushSubscriptions as PushSubscriptionRecord[];
-          if (!mat) return;
+        alvos.map(async ({ mat, subs }) => {
           const res = await enviarPushParaDispositivos(mat, subs, {
             title: params.titulo,
             body: params.mensagem,

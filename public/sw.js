@@ -32,7 +32,7 @@ self.addEventListener("push", (event) => {
   const options = {
     body: payload.body,
     icon: "/icon.png?v=2",
-    badge: "/apple-icon.png?v=2",
+    badge: "/badge-notification.png?v=1",
     tag: payload.tag,
     renotify: true,
     data: {

@@ -45,11 +45,19 @@ export async function executarFechamentoCiclo(
         const horaCorteMensal = regrasGerais.mensal.horaFechamento || "23:59";
         const dataBrasilia = getDataBrasilia(dataAtual);
         const ultimoDiaMes = new Date(dataBrasilia.ano, dataBrasilia.mes, 0).getDate();
+
         if (dataBrasilia.dia === ultimoDiaMes && dataBrasilia.horaMinuto >= horaCorteMensal) {
           const { mesKey } = getRankingKeys(dataAtual);
           chaveFinal = mesKey;
-        } else {
+        } else if (dataBrasilia.dia === 1) {
+          // Na virada do dia 1º (00:00 BRT), fecha exatamente o mês que acabou de encerrar
           chaveFinal = anteriores.mesAnteriorKey;
+        } else {
+          // Proteção contra disparo antecipado de cron (ex: dia 28 ou 29)
+          return {
+            status: "aviso",
+            mensagem: `Fechamento mensal automático ignorado: hoje é dia ${dataBrasilia.dia}/${dataBrasilia.mes} (${dataBrasilia.horaMinuto} BRT), antes do corte do último dia (${ultimoDiaMes}/${dataBrasilia.mes} às ${horaCorteMensal}).`
+          };
         }
       }
     }

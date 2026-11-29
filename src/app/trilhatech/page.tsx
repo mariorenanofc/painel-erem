@@ -227,6 +227,14 @@ export default function TrilhaTechPage() {
             <motion.button
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
+              onClick={() => (window.location.href = "/trilhatech/planejamento")}
+              className="cursor-pointer bg-gradient-to-r from-indigo-600 to-violet-600 hover:brightness-110 text-white text-xs font-black uppercase tracking-wider py-3.5 px-6 rounded-2xl shadow-lg shadow-indigo-500/15 transition-all flex items-center gap-2"
+            >
+              <span>🧠</span> Planejamento IA
+            </motion.button>
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
               onClick={() => (window.location.href = "/trilhatech/configuracoes")}
               className="cursor-pointer bg-slate-800 hover:bg-slate-700 text-white text-xs font-black uppercase tracking-wider py-3.5 px-6 rounded-2xl transition-all flex items-center gap-2"
             >

@@ -708,3 +708,41 @@ export interface AvisoTurmaBroadcast {
   linkAcao?: string;
 }
 
+// ==========================================
+// 12. PLANEJAMENTO SEMANAL INTELIGENTE (IA)
+// ==========================================
+export interface EncontroCronograma {
+  id: string;
+  data: string;
+  diaSemana: string;
+  turma: string;
+  aulasStr: string;
+  aulasNumeros: number[];
+  modulo: string;
+  observacao: string;
+  metodologia: string;
+  temMiniprojeto: boolean;
+  aulaMiniprojeto?: number;
+}
+
+export interface CodePenBundle {
+  titulo: string;
+  explicacao: string;
+  html: string;
+  css: string;
+  js: string;
+  roteiroSala?: string;
+}
+
+export interface PacotePlanejamentoSemanal {
+  id: string;
+  encontro: EncontroCronograma;
+  aulasAnterioresResumo: string[];
+  aulasFuturasResumo: string[];
+  gabaritosLiberadosCount: number;
+  whatsappMensagem?: string;
+  miniprojeto?: CodePenBundle;
+  laboratorio?: CodePenBundle;
+  atualizadoEm: number;
+}
+

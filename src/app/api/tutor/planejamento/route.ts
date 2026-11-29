@@ -37,6 +37,29 @@ function parseJsonSeguro<T>(raw: string): T {
   return JSON.parse(limpo) as T;
 }
 
+async function gerarComFallback(
+  ai: GoogleGenAI,
+  contents: string,
+  modelos: string[],
+  jsonMode = false
+): Promise<string> {
+  let ultimoErro: unknown;
+  for (const model of modelos) {
+    try {
+      const resp = await ai.models.generateContent({
+        model,
+        contents,
+        ...(jsonMode ? { config: { responseMimeType: "application/json" } } : {}),
+      });
+      if (resp.text) return String(resp.text);
+    } catch (err: unknown) {
+      ultimoErro = err;
+      console.warn(`[Planejamento IA] Modelo ${model} falhou, tentando fallback...`);
+    }
+  }
+  throw ultimoErro instanceof Error ? ultimoErro : new Error("Nenhum modelo Gemini disponível.");
+}
+
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
@@ -209,14 +232,16 @@ REGRAS OBRIGATÓRIAS DE FORMATAÇÃO WHATSAPP:
    - Fechamento curto motivacional ("Nos vemos daqui a pouco no laboratório! Bora codar! 🔥👊").
 3. Não invente placeholders como [NOME]. Entregue o texto pronto para copiar e colar.`;
 
-      const resp = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: prompt,
-      });
+      const textoResp = await gerarComFallback(
+        ai,
+        prompt,
+        ["gemini-3.1-flash-lite", "gemini-3.8-flash"],
+        false
+      );
 
       payloadUpdate = {
         ...payloadUpdate,
-        whatsappMensagem: String(resp.text || "").trim(),
+        whatsappMensagem: textoResp.trim(),
       };
     } else if (etapa === "miniprojeto") {
       const aulaMini =
@@ -248,13 +273,14 @@ RETORNE ESTRITAMENTE UM JSON VÁLIDO (sem markdown fora do JSON) no formato:
   "roteiroSala": "Tópicos curtos de como explicar cada parte do código em sala de aula"
 }`;
 
-      const resp = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: prompt,
-        config: { responseMimeType: "application/json" },
-      });
+      const textoResp = await gerarComFallback(
+        ai,
+        prompt,
+        ["gemini-3.8-flash", "gemini-3.1-flash-lite"],
+        true
+      );
 
-      const parsed = parseJsonSeguro<CodePenBundle>(String(resp.text || "{}"));
+      const parsed = parseJsonSeguro<CodePenBundle>(textoResp);
       payloadUpdate = {
         ...payloadUpdate,
         miniprojeto: parsed,
@@ -281,13 +307,14 @@ REQUISITOS OBRIGATÓRIOS DO LABORATÓRIO:
   "roteiroSala": "Roteiro rápido de apresentação em sala explicando cada nó do mapa mental"
 }`;
 
-      const resp = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: prompt,
-        config: { responseMimeType: "application/json" },
-      });
+      const textoResp = await gerarComFallback(
+        ai,
+        prompt,
+        ["gemini-3.8-flash", "gemini-3.1-flash-lite"],
+        true
+      );
 
-      const parsed = parseJsonSeguro<CodePenBundle>(String(resp.text || "{}"));
+      const parsed = parseJsonSeguro<CodePenBundle>(textoResp);
       payloadUpdate = {
         ...payloadUpdate,
         laboratorio: parsed,

@@ -20,9 +20,9 @@ export interface AulaMatrizInfo {
 }
 
 function getGoogleOAuth() {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const refreshToken = process.env.GOOGLE_REFRESH_TOKEN;
+  const clientId = process.env.GOOGLE_CLIENT_ID?.replace(/^["']|["']$/g, "").trim();
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.replace(/^["']|["']$/g, "").trim();
+  const refreshToken = process.env.GOOGLE_REFRESH_TOKEN?.replace(/^["']|["']$/g, "").trim();
 
   if (!clientId || !clientSecret || !refreshToken) {
     throw new Error("Credenciais OAuth do Google ausentes no servidor.");

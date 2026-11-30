@@ -11,6 +11,10 @@
     {
       "path": "/api/cron/lembrete-entregas",
       "schedule": "0 21 * * 3,5"
+    },
+    {
+      "path": "/api/cron/lembrete-ofensiva",
+      "schedule": "0 23 * * *"
     }
   ]
 }

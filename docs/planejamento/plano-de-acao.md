@@ -142,6 +142,19 @@ Plano estruturante para preparar o TrilhaTech para o encerramento do ciclo 2026 
   - [x] Protegido `"sincronizar_alunos"` e `"importar_alunos_saepe"` em `ROTAS_PROTEGIDAS` do `action-proxy/route.ts`, com handler nativo `importar_alunos_saepe` (100% independente do Google Apps Script).
   - [x] Criado [`ImportadorSaepeModal.tsx`](file:///c:/Users/Mario%20Renan/OneDrive/Área%20de%20Trabalho/painel-erem/src/components/admin/ImportadorSaepeModal.tsx) em `AbaAlunos.tsx` com pré-visualização instantânea classificando `Novos Alunos`, `Repetentes`, `Transferidos` e `Egressos EM`.
 
+- [x] **Etapa 8.7: Ecossistema Web Push + PWA + Guia iOS/Android & Cobrança Automática (Concluído em 29/11/2026)**
+  - [x] Criados [`public/sw.js`](file:///c:/Users/Mario%20Renan/OneDrive/Área de Trabalho/painel-erem/public/sw.js), [`public/badge-notification.png`](file:///c:/Users/Mario%20Renan/OneDrive/Área de Trabalho/painel-erem/public/badge-notification.png) e [`src/lib/notificacoesEngine.ts`](file:///c:/Users/Mario%20Renan/OneDrive/Área de Trabalho/painel-erem/src/lib/notificacoesEngine.ts) com buffer rotativo (40 itens em `portal_views`), broadcasts em `configuracoes/AVISOS_TURMA`, coleção dedicada `push_subscriptions` e proteção anti-spam (tags agrupadas + rate-limit diário).
+  - [x] Conectados gatilhos em tempo real para correções, XP manual, badges, publicações de aula, PIX de XP, curtidas de perfil, aplausos no Hall da Fama, fechamento de ciclos e cron de cobrança (`/api/cron/lembrete-entregas`).
+  - [x] Criado [`PushGuiaModal.tsx`](file:///c:/Users/Mario%20Renan/OneDrive/Área de Trabalho/painel-erem/src/components/PushGuiaModal.tsx) com detecção automática de iPhone (Safari PWA / Ajustes), Android e Desktop, além da aba **🔔 Notificações & Push** em [`AbaNotificacoes.tsx`](file:///c:/Users/Mario%20Renan/OneDrive/Área de Trabalho/painel-erem/src/components/admin/AbaNotificacoes.tsx).
+
+- [x] **Etapa 8.8: Central de Planejamento Semanal Inteligente (`/trilhatech/planejamento`)**
+  - [x] Criado [`src/lib/planejamentoService.ts`](file:///c:/Users/Mario%20Renan/OneDrive/Área de Trabalho/painel-erem/src/lib/planejamentoService.ts) integrando Google Sheets API (`2026_CRONOGRAMA_MÓDULOS_PFT` + `EM - Matriz instrucional`) e Google Drive API (`supportsAllDrives: true` + `jszip` para `.pptx`/`.docx`).
+  - [x] Criada API [`/api/tutor/planejamento`](file:///c:/Users/Mario%20Renan/OneDrive/Área de Trabalho/painel-erem/src/app/api/tutor/planejamento/route.ts), compilador visual determinístico [`src/lib/labTemplates.ts`](file:///c:/Users/Mario%20Renan/OneDrive/Área de Trabalho/painel-erem/src/lib/labTemplates.ts) (Mapa Mental SVG + IDE VS Code Dark+) e interface [`/trilhatech/planejamento`](file:///c:/Users/Mario%20Renan/OneDrive/Área de Trabalho/painel-erem/src/app/trilhatech/planejamento/page.tsx) com envio direto para o CodePen.
+
+- [x] **Etapa 8.9: Modo Incentivo Inteligente (Duolingo) & Cron Noturno de Justificativa de Ofensiva**
+  - [x] Criado [`src/lib/incentivoEngine.ts`](file:///c:/Users/Mario%20Renan/OneDrive/Área de Trabalho/painel-erem/src/lib/incentivoEngine.ts) para ultrapassagens no Ranking Semanal (com cooldown 1x/dia), marcos de ofensiva, alertas de patente próxima (`≤ 50 XP`) e eventos de Duelo 1v1.
+  - [x] Criado cron [`/api/cron/lembrete-ofensiva`](file:///c:/Users/Mario%20Renan/OneDrive/Área de Trabalho/painel-erem/src/app/api/cron/lembrete-ofensiva/route.ts) (20h BRT em [`vercel.json`](file:///c:/Users/Mario%20Renan/OneDrive/Área de Trabalho/painel-erem/vercel.json)) notificando alunos ausentes em dias com aula registrada para enviarem justificativa de falta antes de perderem a ofensiva.
+
 ---
 
 ### ⏳ Onde Retomar na Próxima Sessão (Checklist de Continuidade)

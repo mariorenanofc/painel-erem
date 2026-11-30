@@ -1,5 +1,6 @@
 import { invalidatePortalCache,  } from "@/src/lib/cache";
 import { NextResponse } from "next/server";
+import { verificarIncentivoPosXp } from "@/src/lib/incentivoEngine";
 import { dbAdmin } from "@/src/lib/firebaseAdmin";
 import { Transaction, FieldValue } from "firebase-admin/firestore";
 import { calcularGamificacao, GamificacaoStatus } from "@/src/lib/gamificacao";
@@ -354,6 +355,15 @@ export async function POST(request: Request) {
               : "Missão enviada com sucesso!";
 
     invalidatePortalCache(matricula);
+
+    if (xpGanhoFinal > 0) {
+      await verificarIncentivoPosXp({
+        matricula,
+        xpGanho: xpGanhoFinal,
+        xpNovoTotal: finalXp,
+        xpAnteriorTotal: Math.max(0, finalXp - xpGanhoFinal),
+      });
+    }
 
     // Sincronizar com Google Sheets em segundo plano (assíncrono, sem travar o usuário)
     if (GOOGLE_API_URL) {

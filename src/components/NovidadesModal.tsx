@@ -62,6 +62,7 @@ export const SLIDES_PADRAO_V2_5: SlideNovidade[] = [
     itens: [
       { texto: "📲 **Ative no Sininho:** Abra o sino de notificações no topo do Portal e toque em **Ativar avisos no celular/PC** para receber alertas mesmo com o site fechado." },
       { texto: "⚡ **XP, Badges & Devoluções:** Seja avisado na hora quando ganhar XP, conquistar uma badge ou quando uma tarefa precisar de ajuste." },
+      { texto: "🔥 **Modo Incentivo Inteligente:** Receba alertas quando subir ou for ultrapassado no Ranking Semanal, bater marcos de ofensiva, estiver perto de nova patente ou for desafiado em Duelos!" },
       { texto: "⏰ **Lembretes Inteligentes:** Receba um resumo automático quando tiver missões pendentes ou novas atividades da semana liberadas!" }
     ]
   },

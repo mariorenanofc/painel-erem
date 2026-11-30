@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { notificarEventoDuelo } from "@/src/lib/incentivoEngine";
 import { dbAdmin } from "@/src/lib/firebaseAdmin";
 import { GoogleGenAI } from "@google/genai";
 import { FieldValue } from "firebase-admin/firestore";
@@ -162,6 +163,13 @@ export async function POST(request: Request) {
     });
 
     await batch.commit();
+
+    await notificarEventoDuelo({
+      tipo: "desafio",
+      matriculaAlvo: desafiadoMatricula,
+      nomeOponente: desafianteNome,
+      dueloId: dueloRef.id,
+    });
 
     return NextResponse.json({ status: "sucesso", idDuelo: dueloRef.id, codigoDesafio: snippet });
   } catch (error: unknown) {

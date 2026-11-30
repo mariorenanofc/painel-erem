@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { notificarEventoDuelo, verificarIncentivoPosXp } from "@/src/lib/incentivoEngine";
 import { dbAdmin } from "@/src/lib/firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
 import { getRankingKeys } from "@/src/lib/dateUtils";
@@ -114,6 +115,26 @@ export async function POST(request: Request) {
     }
 
     await batch.commit();
+
+    if (!isEmpate && vencedorMatricula) {
+      const oponenteNome =
+        vencedorMatricula === d.desafiante.matricula
+          ? d.desafiado.nome
+          : d.desafiante.nome;
+      await Promise.allSettled([
+        notificarEventoDuelo({
+          tipo: "vitoria",
+          matriculaAlvo: vencedorMatricula,
+          nomeOponente: oponenteNome,
+          dueloId: idDuelo,
+          xpPremio: 100,
+        }),
+        verificarIncentivoPosXp({
+          matricula: vencedorMatricula,
+          xpGanho: 100,
+        }),
+      ]);
+    }
 
     return NextResponse.json({ 
       status: "sucesso", 

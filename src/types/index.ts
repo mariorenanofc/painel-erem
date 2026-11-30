@@ -690,6 +690,7 @@ export interface RegrasNotificacoesConfig {
   notificarXpBadges: boolean;
   notificarCorrecoes: boolean;
   notificarNovasAtividades: boolean;
+  modoIncentivo?: boolean;
   cobrancaAutomatica: {
     ativo: boolean;
     diasSemana: number[];

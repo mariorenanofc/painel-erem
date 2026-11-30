@@ -1,5 +1,6 @@
 import { invalidatePortalCache,  } from "@/src/lib/cache";
 import { NextResponse } from "next/server";
+import { verificarIncentivoPosXp, verificarMarcoOfensiva } from "@/src/lib/incentivoEngine";
 import { getAlunosAtivosSnapshot } from "@/src/lib/cache";
 import { dbAdmin, registrarLogSeguranca } from "@/src/lib/firebaseAdmin";
 import { QueryDocumentSnapshot, Transaction, FieldValue } from "firebase-admin/firestore";
@@ -278,6 +279,20 @@ export async function POST(request: Request) {
 
     // Invalidar caches locais do portal deste aluno e ranking
     invalidatePortalCache(matricula);
+
+    await Promise.allSettled([
+      verificarIncentivoPosXp({
+        matricula,
+        xpGanho,
+        xpNovoTotal: finalXp,
+        xpAnteriorTotal: Math.max(0, finalXp - xpGanho),
+      }),
+      verificarMarcoOfensiva({
+        matricula,
+        ofensivaDias: presencasAluno,
+        nomeAluno: String(aluno.nome || ""),
+      }),
+    ]);
 
     return NextResponse.json({
       status: "sucesso",

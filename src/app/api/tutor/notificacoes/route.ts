@@ -106,6 +106,10 @@ export async function POST(req: Request) {
         typeof r.notificarNovasAtividades === "boolean"
           ? r.notificarNovasAtividades
           : regrasAtual.notificarNovasAtividades,
+      modoIncentivo:
+        typeof r.modoIncentivo === "boolean"
+          ? r.modoIncentivo
+          : regrasAtual.modoIncentivo ?? true,
       cobrancaAutomatica: {
         ativo:
           typeof r.cobrancaAutomatica?.ativo === "boolean"

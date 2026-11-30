@@ -870,6 +870,7 @@ export const DEFAULT_REGRAS_NOTIFICACOES: RegrasNotificacoesConfig = {
   notificarXpBadges: true,
   notificarCorrecoes: true,
   notificarNovasAtividades: true,
+  modoIncentivo: true,
   cobrancaAutomatica: {
     ativo: true,
     diasSemana: [3, 5], // Quarta e Sexta

@@ -33,8 +33,9 @@ self.addEventListener("push", (event) => {
     body: payload.body,
     icon: "/icon.png?v=2",
     badge: "/badge-notification.png?v=1",
-    tag: payload.tag,
-    renotify: true,
+    tag: payload.tag || "trilhatech-geral",
+    renotify: false,
+    requireInteraction: false,
     data: {
       url: payload.url,
     },

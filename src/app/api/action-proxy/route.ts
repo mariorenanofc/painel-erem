@@ -4,6 +4,7 @@ import { fetchSheetsQueued } from "@/src/lib/sheetsQueue";
 import { invalidatePortalCache, invalidateRankingCache, invalidateConfigCache, clearAllPortalCaches, refreshFirestoreCacheAtividades, loadFirestoreCacheAtividades, getNextAtividadeId, loadFirestoreConfiguracoes, getCachedAdminAlunos, setCachedAdminAlunos, invalidateAdminAlunosCache, getCachedAnalyticsGeral, setCachedAnalyticsGeral, getCachedClassDates, getAlunosAtivosSnapshot, refreshAlunosAtivosSnapshot, loadRegrasCiclos, invalidateRegrasCiclosCache, invalidateVeteranosCache } from "@/src/lib/cache";
 import { executarFechamentoCiclo, executarEstornoCiclo, verificarEFecharCiclosPendentes } from "@/src/lib/ciclosEngine";
 import { emitirNotificacaoAluno, emitirNotificacaoTurma } from "@/src/lib/notificacoesEngine";
+import { verificarIncentivoPosXp } from "@/src/lib/incentivoEngine";
 import { Transaction, FieldValue, FieldPath, QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { cookies } from "next/headers";
 import { getRankingKeys, getDataBrasilia } from "@/src/lib/dateUtils";
@@ -1807,6 +1808,10 @@ export async function POST(request: Request) {
             linkAcao: "/portal",
           });
 
+          if (xpAvaliado > 0) {
+            await verificarIncentivoPosXp({ matricula: mat, xpGanho: xpAvaliado });
+          }
+
           invalidatePortalCache(mat);
           invalidateRankingCache();
         }
@@ -2079,6 +2084,10 @@ export async function POST(request: Request) {
             idUnico: idEntrega,
             linkAcao: "/portal",
           });
+
+          if (xp > 0) {
+            await verificarIncentivoPosXp({ matricula: mat, xpGanho: xp });
+          }
 
           invalidatePortalCache(mat);
           invalidateRankingCache();

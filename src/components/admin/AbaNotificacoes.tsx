@@ -35,6 +35,7 @@ export default function AbaNotificacoes() {
     notificarXpBadges: true,
     notificarCorrecoes: true,
     notificarNovasAtividades: true,
+    modoIncentivo: true,
     cobrancaAutomatica: {
       ativo: true,
       diasSemana: [3, 5],
@@ -260,7 +261,7 @@ export default function AbaNotificacoes() {
           </label>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <label className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 flex items-start gap-3 cursor-pointer">
             <input
               type="checkbox"
@@ -317,6 +318,28 @@ export default function AbaNotificacoes() {
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Dispara aviso para a turma ao publicar novas missões no portal.
+              </p>
+            </div>
+          </label>
+
+          <label className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={regras.modoIncentivo !== false}
+              onChange={(e) =>
+                setRegras({
+                  ...regras,
+                  modoIncentivo: e.target.checked,
+                })
+              }
+              className="mt-1 w-4 h-4 accent-indigo-600 cursor-pointer shrink-0"
+            />
+            <div>
+              <p className="text-sm font-bold text-slate-800 dark:text-white">
+                🔥 Modo Incentivo (Duolingo)
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Ultrapassagens no ranking, ofensivas, patente próxima e duelos (com trava anti-spam).
               </p>
             </div>
           </label>

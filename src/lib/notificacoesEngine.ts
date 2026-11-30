@@ -21,9 +21,56 @@ export type NotificacaoCategoria =
   | "correcao"
   | "nova_atividade"
   | "cobranca"
+  | "incentivo"
   | "sistema";
 
 let vapidConfigured = false;
+const pushCooldownRam = new Map<string, { ultimoPushEm: number; dataChave: string; countHoje: number }>();
+const MAX_PUSH_POR_DIA_ALUNO = 8;
+const COOLDOWN_INCENTIVO_MS = 3 * 60 * 1000; // 3 minutos entre pushes de incentivo/social
+
+function getTagAgrupada(categoria: NotificacaoCategoria, tipo: string): string {
+  const t = tipo.toUpperCase();
+  if (t.includes("RANKING") || t.includes("ULTRAPASS")) return "trilhatech-ranking";
+  if (t.includes("OFENSIVA") || t.includes("STREAK")) return "trilhatech-ofensiva";
+  if (t === "LIKE" || t === "APLAUSO" || t === "PIX" || t.includes("DUELO")) return "trilhatech-social";
+  if (categoria === "nova_atividade" || categoria === "cobranca") return "trilhatech-aulas";
+  if (categoria === "xp_badge" || categoria === "correcao") return "trilhatech-xp";
+  return "trilhatech-geral";
+}
+
+function podeEnviarPushSemSpam(
+  matricula: string,
+  categoria: NotificacaoCategoria,
+  ignorarCooldown: boolean
+): boolean {
+  if (ignorarCooldown) return true;
+  const hoje = new Date().toISOString().slice(0, 10);
+  const reg = pushCooldownRam.get(matricula);
+  if (!reg || reg.dataChave !== hoje) return true;
+  if (reg.countHoje >= MAX_PUSH_POR_DIA_ALUNO) return false;
+  if (
+    categoria === "incentivo" &&
+    Date.now() - reg.ultimoPushEm < COOLDOWN_INCENTIVO_MS
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function registrarPushEnviado(matricula: string): void {
+  const hoje = new Date().toISOString().slice(0, 10);
+  const reg = pushCooldownRam.get(matricula);
+  if (!reg || reg.dataChave !== hoje) {
+    pushCooldownRam.set(matricula, { ultimoPushEm: Date.now(), dataChave: hoje, countHoje: 1 });
+  } else {
+    pushCooldownRam.set(matricula, {
+      ultimoPushEm: Date.now(),
+      dataChave: hoje,
+      countHoje: reg.countHoje + 1,
+    });
+  }
+}
 
 function ensureVapidConfigured(): boolean {
   if (vapidConfigured) return true;
@@ -54,6 +101,8 @@ function categoriaHabilitada(
       return regras.notificarNovasAtividades;
     case "cobranca":
       return regras.cobrancaAutomatica.ativo;
+    case "incentivo":
+      return regras.modoIncentivo !== false;
     case "sistema":
       return true;
   }
@@ -209,6 +258,10 @@ export async function emitirNotificacaoAluno(
 
     invalidatePortalCache(params.matricula);
 
+    if (!podeEnviarPushSemSpam(params.matricula, params.categoria, Boolean(params.ignorarRegras))) {
+      return { ok: true, pushEnviados: 0 };
+    }
+
     let subs = params.pushSubscriptions;
     if (!subs) {
       const alunoSnap = await dbAdmin.collection("alunos").doc(params.matricula).get();
@@ -226,8 +279,12 @@ export async function emitirNotificacaoAluno(
       title: params.tituloPush,
       body: params.mensagem,
       url: params.linkAcao || "/portal",
-      tag: notifId,
+      tag: getTagAgrupada(params.categoria, params.tipo),
     });
+
+    if (pushRes.enviados > 0) {
+      registrarPushEnviado(params.matricula);
+    }
 
     return { ok: true, pushEnviados: pushRes.enviados };
   } catch (err: unknown) {

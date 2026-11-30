@@ -622,6 +622,10 @@ export default function PortalDashboard() {
 
   const atividadesDevolvidas = atividades.filter((a) => {
     const st = a.status?.toLowerCase().trim() || "";
+    const stMod = a.statusModulo?.toLowerCase().trim() || "aberto";
+    if (stMod === "encerrado" || stMod === "fechado" || stMod === "em breve") {
+      return false;
+    }
     return st === "devolvida";
   });
 

@@ -57,13 +57,30 @@ export async function GET(request: Request) {
 
     const dataChave = `${br.ano}-${String(br.mes).padStart(2, "0")}-${String(br.dia).padStart(2, "0")}`;
 
-    // 1. Carregar atividades publicadas e não arquivadas via cache particionado
-    const { atividades } = await loadFirestoreCacheAtividades(dbAdmin);
-    const atividadesAtivas = atividades.filter(
-      (a) =>
+    // 1. Carregar atividades publicadas, não arquivadas e de módulos abertos/em recuperação
+    const [{ atividades }, modulosSnap] = await Promise.all([
+      loadFirestoreCacheAtividades(dbAdmin),
+      dbAdmin.collection("controle_modulos").get(),
+    ]);
+
+    const modulosFechados = new Set<string>();
+    modulosSnap.forEach((doc) => {
+      const d = doc.data() as Record<string, unknown>;
+      const nome = String(d.nome || d.modulo || doc.id).trim().toLowerCase();
+      const st = String(d.status || d.statusMod || "Aberto").trim().toLowerCase();
+      if (st === "encerrado" || st === "fechado" || st === "em breve") {
+        modulosFechados.add(nome);
+      }
+    });
+
+    const atividadesAtivas = atividades.filter((a) => {
+      const modNome = String(a.modulo || "").trim().toLowerCase();
+      return (
         String(a.statusPublicacao || "Publicada").trim() === "Publicada" &&
-        a.arquivadaCiclo !== true
-    );
+        a.arquivadaCiclo !== true &&
+        !modulosFechados.has(modNome)
+      );
+    });
 
     if (atividadesAtivas.length === 0) {
       return NextResponse.json({

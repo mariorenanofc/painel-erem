@@ -33,6 +33,11 @@ if (!isPlaceholder(projectId) && !isPlaceholder(clientEmail) && !isPlaceholder(p
     });
   }
   dbAdmin = getFirestore();
+  try {
+    dbAdmin.settings({ ignoreUndefinedProperties: true });
+  } catch {
+    // Settings já aplicados em instância reaproveitada (Hot Reload / Serverless)
+  }
 
   // === INJEÇÃO DO MONITOR SEGURO DE LEITURAS (MONKEY PATCH ÚNICO) ===
   interface GlobalWithStats {

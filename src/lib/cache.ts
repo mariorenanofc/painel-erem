@@ -410,7 +410,7 @@ export async function refreshFirestoreCacheAtividades(dbAdmin: Firestore): Promi
         gabarito: (data.gabarito as string) || "",
         resolucaoTyping: (data.resolucaoTyping as string) || "",
         limiteTempoTyping: Number(data.limiteTempoTyping) || 0,
-        anoLetivo: data.anoLetivo ? Number(data.anoLetivo) : undefined,
+        ...(data.anoLetivo ? { anoLetivo: Number(data.anoLetivo) } : {}),
         arquivadaCiclo: data.arquivadaCiclo === true
       });
     });

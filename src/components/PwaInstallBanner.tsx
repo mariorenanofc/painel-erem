@@ -38,6 +38,7 @@ export default function PwaInstallBanner() {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [guiaIosAberto, setGuiaIosAberto] = useState(false);
+  const [dicaAndroidAberta, setDicaAndroidAberta] = useState(false);
   const [instalando, setInstalando] = useState(false);
 
   useEffect(() => {
@@ -51,6 +52,11 @@ export default function PwaInstallBanner() {
       setModoIos(true);
       setVisivel(true);
       return;
+    }
+
+    // No Android ou Desktop, exibe o card imediatamente (não depende só do beforeinstallprompt)
+    if (/Android/i.test(window.navigator.userAgent)) {
+      setVisivel(true);
     }
 
     const handleBeforeInstall = (e: Event) => {
@@ -84,7 +90,10 @@ export default function PwaInstallBanner() {
       setGuiaIosAberto(true);
       return;
     }
-    if (!deferredPrompt) return;
+    if (!deferredPrompt) {
+      setDicaAndroidAberta((prev) => !prev);
+      return;
+    }
     setInstalando(true);
     try {
       await deferredPrompt.prompt();
@@ -163,6 +172,17 @@ export default function PwaInstallBanner() {
                 </button>
               </div>
             </div>
+
+            {dicaAndroidAberta && !deferredPrompt && !modoIos && (
+              <div className="mt-2 p-3.5 rounded-2xl bg-white/95 dark:bg-slate-900/95 border border-indigo-200 dark:border-indigo-500/30 text-xs text-slate-700 dark:text-slate-200 shadow-md">
+                <p className="font-black text-indigo-600 dark:text-indigo-400 mb-1">
+                  📲 Como instalar pelo Chrome no Android:
+                </p>
+                <p className="leading-relaxed">
+                  Toque nos <strong>3 pontinhos (⋮)</strong> no canto superior direito do Chrome e selecione <strong>&ldquo;Adicionar à tela inicial&rdquo;</strong> (ou <strong>&ldquo;Instalar aplicativo&rdquo;</strong>).
+                </p>
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

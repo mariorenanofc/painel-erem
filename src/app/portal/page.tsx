@@ -623,11 +623,10 @@ export default function PortalDashboard() {
 
   const atividadesDevolvidas = atividades.filter((a) => {
     const st = a.status?.toLowerCase().trim() || "";
-    const stMod = a.statusModulo?.toLowerCase().trim() || "aberto";
-    if (stMod === "encerrado" || stMod === "fechado" || stMod === "em breve") {
-      return false;
-    }
-    return st === "devolvida";
+    if (st !== "devolvida") return false;
+    const nomeMod = a.modulo && a.modulo.trim() !== "" ? a.modulo : "Módulo Geral";
+    const stMod = (trilhasDeEstudo[nomeMod]?.status || a.statusModulo || "Aberto").toLowerCase().trim();
+    return stMod === "aberto" || stMod.includes("recupera");
   });
 
   const missoesPendentes = atividades.filter((a) => {
@@ -754,8 +753,13 @@ export default function PortalDashboard() {
 
   // 🔥 REGRAS 16 & 19: Missões devolvidas (Zeigarnik) e Próxima Missão Recomendada (Von Restorff)
   const missoesDevolvidas = useMemo(() => {
-    return atividades.filter((a) => a.status?.toLowerCase().trim() === "devolvida");
-  }, [atividades]);
+    return atividades.filter((a) => {
+      if (a.status?.toLowerCase().trim() !== "devolvida") return false;
+      const nomeMod = a.modulo && a.modulo.trim() !== "" ? a.modulo : "Módulo Geral";
+      const modStatus = (trilhasDeEstudo[nomeMod]?.status || a.statusModulo || "Aberto").toLowerCase().trim();
+      return modStatus === "aberto" || modStatus.includes("recupera");
+    });
+  }, [atividades, trilhasDeEstudo]);
 
   const proximaMissao = useMemo(() => {
     return (

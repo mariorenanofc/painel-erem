@@ -79,6 +79,9 @@ export default function PortalHeader({
   const [processandoPush, setProcessandoPush] = useState(false);
   const [guiaPushAberto, setGuiaPushAberto] = useState(false);
   const [plataformaGuia, setPlataformaGuia] = useState<PlataformaPushGuia>("desktop");
+  const [vapidPublicKey, setVapidPublicKey] = useState<string>(
+    process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || ""
+  );
 
   const menuRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
@@ -107,10 +110,27 @@ export default function PortalHeader({
 
   useEffect(() => {
     const verificarPush = async () => {
-      if (typeof window === "undefined" || !process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) {
+      if (typeof window === "undefined") {
         setPushStatus("indisponivel");
         return;
       }
+
+      let chave = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "";
+      if (!chave) {
+        try {
+          const res = await fetch("/api/alunos/push");
+          const data = (await res.json()) as { publicKey?: string };
+          chave = data.publicKey || "";
+        } catch {
+          chave = "";
+        }
+      }
+
+      if (!chave) {
+        setPushStatus("indisponivel");
+        return;
+      }
+      setVapidPublicKey(chave);
 
       if (detectarIsIos() && !detectarIsStandalone()) {
         setPlataformaGuia("ios_safari");
@@ -163,7 +183,7 @@ export default function PortalHeader({
   }, [toast]);
 
   const ativarPush = async () => {
-    const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+    const publicKey = vapidPublicKey || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
     if (!publicKey || !("serviceWorker" in navigator)) return;
 
     setProcessandoPush(true);

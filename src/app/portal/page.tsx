@@ -25,6 +25,7 @@ import OTPCheckIn from "@/src/components/OTPCheckIn";
 import PixModal from "@/src/components/PixModal";
 import RankingModal from "@/src/components/RankingModal";
 import PortalHeader from "@/src/components/PortalHeader";
+import PwaInstallBanner from "@/src/components/PwaInstallBanner";
 import PerfilModal from "@/src/components/PerfilModal";
 import NovaConquistaModal from "@/src/components/NovaConquistaModal";
 import NovidadesModal from "@/src/components/NovidadesModal";
@@ -1137,6 +1138,9 @@ export default function PortalDashboard() {
           </div>
         </motion.div>
       </div>
+
+      {/* BANNER INTELIGENTE DE INSTALAÇÃO PWA */}
+      <PwaInstallBanner />
 
       {/* SEÇÃO: ATIVIDADES DEVOLVIDAS PELO TUTOR */}
       {atividadesDevolvidas.length > 0 && (

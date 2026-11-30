@@ -621,14 +621,6 @@ export default function PortalDashboard() {
     return st === "aguardando validação" || st === "aguardando validacao";
   });
 
-  const atividadesDevolvidas = atividades.filter((a) => {
-    const st = a.status?.toLowerCase().trim() || "";
-    if (st !== "devolvida") return false;
-    const nomeMod = a.modulo && a.modulo.trim() !== "" ? a.modulo : "Módulo Geral";
-    const stMod = (trilhasDeEstudo[nomeMod]?.status || a.statusModulo || "Aberto").toLowerCase().trim();
-    return stMod === "aberto" || stMod.includes("recupera");
-  });
-
   const missoesPendentes = atividades.filter((a) => {
     const st = a.status?.toLowerCase().trim() || "pendente";
     const stMod = a.statusModulo?.toLowerCase() || "aberto";
@@ -760,6 +752,8 @@ export default function PortalDashboard() {
       return modStatus === "aberto" || modStatus.includes("recupera");
     });
   }, [atividades, trilhasDeEstudo]);
+
+  const atividadesDevolvidas = missoesDevolvidas;
 
   const proximaMissao = useMemo(() => {
     return (

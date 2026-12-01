@@ -26,6 +26,9 @@ Ele serve como o guia definitivo para saber:
 | **Etapa 2** | API do Tutor para aprovação, selos de honra e parecer | ✅ Concluído | `src/app/api/tutor/memorial/curadoria/route.ts` |
 | **Etapa 3** | Modal de Certificados Oficiais PFT & Verificador | ✅ Concluído | `src/components/CertificadosModal.tsx` |
 | **Etapa 3** | Gerador de Card para Story (Instagram/WhatsApp) | ✅ Concluído | `src/components/CardCompartilharModal.tsx` |
+| **Etapa 4** | Motor Agregador da Retrospectiva (`cache/hall_stats_{ano}`) | ✅ Concluído | `src/lib/hallStatsEngine.ts` |
+| **Etapa 4** | API Pública de Consulta (`GET`) e Recálculo do Tutor (`POST`) | ✅ Concluído | `src/app/api/hall-da-fama/stats/route.ts` |
+| **Etapa 4** | Seção Visual "TrilhaTech Wrapped" & Botão de Recálculo Tutor | ✅ Concluído | `src/components/HallStatsSection.tsx` & `src/components/CuradoriaHallModal.tsx` |
 
 ---
 
@@ -177,6 +180,10 @@ export interface MemorialFormatura {
     "publicadoNoHall": true
   }
   ```
+
+### 5. Rota de Retrospectiva e Recordes: `GET` / `POST /api/hall-da-fama/stats`
+* **`GET /api/hall-da-fama/stats?ano=2026`**: Retorna o consolidado `HallStatsTemporada` priorizando o cache L1 (RAM, TTL 1h) e o documento único `cache/hall_stats_{ano}` no Firestore (L2). Gera automaticamente apenas se o documento ainda não existir.
+* **`POST /api/hall-da-fama/stats`**: Protegida pelo cookie `tutor_session === "active"`. Invalida os caches L1/L2, recalcula todos os rankings (`Geral`, `1º Ano`, `2º Ano`), placar coletivo, batalha de turmas e vencedor da rifa anual, e persiste em `cache/hall_stats_{ano}`.
 
 ---
 

@@ -747,3 +747,64 @@ export interface PacotePlanejamentoSemanal {
   atualizadoEm: number;
 }
 
+// ==========================================
+// 13. RETROSPECTIVA / RECORDES DO HALL DA FAMA
+// ==========================================
+export interface HallTopItem {
+  matricula: string;
+  nome: string;
+  avatar: string;
+  turma: string;
+  valor: number;
+  detalhe?: string;
+}
+
+export interface HallTurmaResumo {
+  turma: string;
+  totalAlunos: number;
+  xpTotal: number;
+  entregasTotal: number;
+  presencasTotal: number;
+}
+
+export interface HallRankingsPorEscopo {
+  entregas: HallTopItem[];
+  presencas: HallTopItem[];
+  curtidas: HallTopItem[];
+  pixEnviado: HallTopItem[];
+  pixRecebido: HallTopItem[];
+  duelosVencidos: HallTopItem[];
+  podiosCiclo: HallTopItem[];
+  conquistas: HallTopItem[];
+  aplausos: HallTopItem[];
+}
+
+export interface HallStatsTemporada {
+  ano: number;
+  atualizadoEm: number;
+  placarGeral: {
+    totalAlunosAtivos: number;
+    totalXpEscola: number;
+    totalEntregas: number;
+    totalPresencas: number;
+    totalDuelos: number;
+    totalCurtidas: number;
+    totalPixMovimentado: number;
+    totalBilhetesRifa: number;
+  };
+  batalhaTurmas: {
+    turma1: HallTurmaResumo;
+    turma2: HallTurmaResumo;
+  };
+  ganhadorRifa?: {
+    nome: string;
+    matricula: string;
+    bilhete: string;
+  } | null;
+  rankings: {
+    geral: HallRankingsPorEscopo;
+    turma1: HallRankingsPorEscopo;
+    turma2: HallRankingsPorEscopo;
+  };
+}
+

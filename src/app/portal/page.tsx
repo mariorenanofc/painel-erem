@@ -28,7 +28,10 @@ import PortalHeader from "@/src/components/PortalHeader";
 import PwaInstallBanner from "@/src/components/PwaInstallBanner";
 import PerfilModal from "@/src/components/PerfilModal";
 import NovaConquistaModal from "@/src/components/NovaConquistaModal";
-import NovidadesModal from "@/src/components/NovidadesModal";
+import NovidadesModal, {
+  VERSAO_ATUAL_PLATAFORMA,
+  compararVersoes,
+} from "@/src/components/NovidadesModal";
 import ResponderMissaoModal from "@/src/components/ResponderMissaoModal";
 import CalendarioOficial from "@/src/components/CalendarioOficial";
 import CertificadosModal from "@/src/components/CertificadosModal";
@@ -161,7 +164,7 @@ export default function PortalDashboard() {
   const [jogosAberto, setJogosAberto] = useState(false);
   const [arenaAberta, setArenaAberta] = useState(false);
 
-  const [versaoAtualizacao, setVersaoAtualizacao] = useState("v2.5.0");
+  const [versaoAtualizacao, setVersaoAtualizacao] = useState(VERSAO_ATUAL_PLATAFORMA);
   const [markdownAtualizacao, setMarkdownAtualizacao] = useState("");
   const [modalNovidadesAberto, setModalNovidadesAberto] = useState(false);
   const [cardNotificacaoNovidades, setCardNotificacaoNovidades] = useState(false);
@@ -240,11 +243,14 @@ export default function PortalDashboard() {
           setNomeProjeto(
             data.configuracoes.nomeProjeto || "Portal Educacional",
           );
-          if (data.configuracoes.VERSAO_NOVIDADES) {
-            setVersaoAtualizacao(String(data.configuracoes.VERSAO_NOVIDADES));
-          }
-          if (data.configuracoes.NOVIDADES_MARKDOWN) {
-            setMarkdownAtualizacao(String(data.configuracoes.NOVIDADES_MARKDOWN));
+          const versaoBanco = data.configuracoes.VERSAO_NOVIDADES
+            ? String(data.configuracoes.VERSAO_NOVIDADES)
+            : "";
+          if (versaoBanco && compararVersoes(versaoBanco, VERSAO_ATUAL_PLATAFORMA) > 0) {
+            setVersaoAtualizacao(versaoBanco);
+            if (data.configuracoes.NOVIDADES_MARKDOWN) {
+              setMarkdownAtualizacao(String(data.configuracoes.NOVIDADES_MARKDOWN));
+            }
           }
         }
       } catch (e: unknown) {
@@ -264,16 +270,26 @@ export default function PortalDashboard() {
     }
   }, [montado, aluno, carregarPortal, router, dadosSalvos]);
 
-  // Efeito exclusivo para o card de novidades (avisa com card flutuante em vez de abrir direto)
+  // Efeito exclusivo para o card de novidades (avisa com card flutuante sempre que houver nova versão)
   useEffect(() => {
     if (montado && aluno && versaoAtualizacao) {
       const versaoLida = localStorage.getItem(`novidades_${aluno.matricula}`);
       if (versaoLida !== versaoAtualizacao) {
-        const silenciadoAte = localStorage.getItem(`novidades_silenciado_${aluno.matricula}`);
+        const silenciadoRaw = localStorage.getItem(`novidades_silenciado_${aluno.matricula}`);
         const agora = Date.now();
-        // Se silenciado por menos de 12 horas (43.200.000 ms), não reexibe o card flutuante intrusivo
-        if (silenciadoAte && agora - Number(silenciadoAte) < 43200000) {
-          return;
+        if (silenciadoRaw) {
+          try {
+            const parsed = JSON.parse(silenciadoRaw) as { versao?: string; timestamp?: number };
+            if (
+              parsed.versao === versaoAtualizacao &&
+              typeof parsed.timestamp === "number" &&
+              agora - parsed.timestamp < 43200000
+            ) {
+              return;
+            }
+          } catch {
+            // Formato legado (apenas timestamp): ignora para garantir disparo da nova versão
+          }
         }
         setCardNotificacaoNovidades(true);
       }
@@ -870,7 +886,10 @@ export default function PortalDashboard() {
               <button
                 onClick={() => {
                   if (aluno) {
-                    localStorage.setItem(`novidades_silenciado_${aluno.matricula}`, Date.now().toString());
+                    localStorage.setItem(
+                      `novidades_silenciado_${aluno.matricula}`,
+                      JSON.stringify({ versao: versaoAtualizacao, timestamp: Date.now() })
+                    );
                   }
                   setCardNotificacaoNovidades(false);
                 }}
@@ -883,14 +902,14 @@ export default function PortalDashboard() {
 
             {/* Pills temáticas das novidades */}
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border border-emerald-500/20 flex items-center gap-1">
-                🏆 Ranking Semanal
-              </span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-orange-500/10 text-orange-600 dark:text-orange-300 border border-orange-500/20 flex items-center gap-1">
-                🎨 Identidade PFT
-              </span>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-300 border border-amber-500/20 flex items-center gap-1">
-                ⚡ Bônus Top 10
+                🏛️ Wrapped 2026
+              </span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-600 dark:text-sky-300 border border-sky-500/20 flex items-center gap-1">
+                📊 9 Rankings Top 3
+              </span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border border-emerald-500/20 flex items-center gap-1">
+                🔔 Web Push
               </span>
             </div>
 
@@ -909,7 +928,10 @@ export default function PortalDashboard() {
               <button
                 onClick={() => {
                   if (aluno) {
-                    localStorage.setItem(`novidades_silenciado_${aluno.matricula}`, Date.now().toString());
+                    localStorage.setItem(
+                      `novidades_silenciado_${aluno.matricula}`,
+                      JSON.stringify({ versao: versaoAtualizacao, timestamp: Date.now() })
+                    );
                   }
                   setCardNotificacaoNovidades(false);
                 }}

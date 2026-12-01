@@ -51,7 +51,47 @@ function extrairEmoji(str: string): { emoji: string; texto: string } {
   return { emoji: "🚀", texto: str };
 }
 
+export const VERSAO_ATUAL_PLATAFORMA = "v2.6.0";
+
+/**
+ * Compara duas versões semver (ex: "v2.6.0" vs "v2.5.0").
+ * Retorna > 0 se `a > b`, < 0 se `a < b`, e 0 se forem iguais.
+ */
+export function compararVersoes(a: string, b: string): number {
+  const limpar = (v: string) =>
+    v
+      .trim()
+      .replace(/^v/i, "")
+      .split(".")
+      .map((n) => parseInt(n.replace(/\D/g, ""), 10) || 0);
+
+  const pa = limpar(a);
+  const pb = limpar(b);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i += 1) {
+    const va = pa[i] ?? 0;
+    const vb = pb[i] ?? 0;
+    if (va > vb) return 1;
+    if (va < vb) return -1;
+  }
+  return 0;
+}
+
 export const SLIDES_PADRAO_V2_5: SlideNovidade[] = [
+  {
+    id: "wrapped-2026-v2-6",
+    icone: "🏛️",
+    badge: "Novidade no Hall da Fama",
+    badgeCor: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+    titulo: "TrilhaTech Wrapped 2026 (Recordes Reais)!",
+    subtitulo: "A retrospectiva oficial com os números coletivos e os campeões da temporada",
+    itens: [
+      { texto: "📊 **Placar Coletivo & Batalha de Turmas:** Veja o total de XP, entregas, presenças, duelos, PIX e o comparativo direto entre **1º Ano vs 2º Ano**." },
+      { texto: "🏆 **9 Rankings Top 3 (🥇🥈🥉):** Descubra quem liderou em Entregas, Frequência, Curtidas, PIX Enviado/Recebido, Duelos, Pódios no Top 10, Conquistas e Aplausos." },
+      { texto: "🎨 **Filtros Animados & Avatares:** Alterne entre **Geral**, **1º Ano** e **2º Ano** com transição visual temática e avatares estilizados para todos os estudantes!" },
+      { texto: "🎟️ **Vencedor da Rifa Anual:** Confira o destaque oficial do bilhete sorteado na temporada 2026." }
+    ]
+  },
   {
     id: "push-notificacoes-v2-6",
     icone: "🔔",
@@ -135,7 +175,7 @@ export const SLIDES_PADRAO_V2_5: SlideNovidade[] = [
 
 export default function NovidadesModal({
   onClose,
-  versao = "v2.5.0",
+  versao = VERSAO_ATUAL_PLATAFORMA,
   markdown = "",
   matricula = ""
 }: NovidadesModalProps) {

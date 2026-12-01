@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { apiTutor } from "@/src/services/api";
 import { useToast } from "@/src/contexts/ToastContext";
 import ReactMarkdown from "react-markdown";
+import { VERSAO_ATUAL_PLATAFORMA } from "./NovidadesModal";
 
 interface LancamentoNovidadesModalProps {
   onClose: () => void;
@@ -31,7 +32,15 @@ interface DadosTelemetria {
   }>;
 }
 
-export const TEMPLATE_HOJE_MARKDOWN = `### 🔔 Avisos no Celular & PC (Web Push)!
+export const TEMPLATE_HOJE_MARKDOWN = `### 🏛️ TrilhaTech Wrapped 2026 (Recordes Reais)!
+📊 **Placar Coletivo & Batalha de Turmas:** Veja o total de XP, entregas, presenças, duelos, PIX e o comparativo direto entre **1º Ano vs 2º Ano**.
+🏆 **9 Rankings Top 3 (🥇🥈🥉):** Descubra quem liderou em Entregas, Frequência, Curtidas, PIX Enviado/Recebido, Duelos, Pódios no Top 10, Conquistas e Aplausos.
+🎨 **Filtros Animados & Avatares:** Alterne entre **Geral**, **1º Ano** e **2º Ano** com transição visual temática e avatares estilizados para todos os estudantes!
+🎟️ **Vencedor da Rifa Anual:** Confira o destaque oficial do bilhete sorteado na temporada 2026.
+
+---
+
+### 🔔 Avisos no Celular & PC (Web Push)!
 📲 **Ative no Sininho:** Abra o sino de notificações no topo do Portal e toque em **Ativar avisos no celular/PC** para receber alertas mesmo com o site fechado.
 ⚡ **XP, Badges & Devoluções:** Seja avisado na hora quando ganhar XP, conquistar uma badge ou quando uma tarefa precisar de ajuste.
 🔥 **Modo Incentivo Inteligente:** Receba alertas quando subir ou for ultrapassado no Ranking Semanal, bater marcos de ofensiva, estiver perto de nova patente ou for desafiado em Duelos!
@@ -75,9 +84,9 @@ export const TEMPLATE_HOJE_MARKDOWN = `### 🔔 Avisos no Celular & PC (Web Push
 export default function LancamentoNovidadesModal({ onClose }: LancamentoNovidadesModalProps) {
   const { toast } = useToast();
   const [rascunho, setRascunho] = useState(
-    "Hoje implementamos: 1) Transição visual completa para a identidade oficial do PFT (Projeto Florescendo Talentos) em 100% do portal (Laranja, Azul Marinho, Areia e Verde Broto); 2) Fundo com grafismo tubular de circuitos e nós tecnológicos; 3) Ajustes finos de alto contraste e hover no Portal, Cockpit, Tutor e Hall da Fama."
+    "Hoje implementamos: 1) Retrospectiva TrilhaTech Wrapped 2026 no Hall da Fama com placar coletivo, batalha 1º Ano vs 2º Ano, ganhador da Rifa Anual e 9 rankings Top 3; 2) Filtros por turma com transição visual temática; 3) Avatares em gradiente para alunos sem foto; 4) Disparo automático de novidades a cada nova versão implantada."
   );
-  const [versao, setVersao] = useState("v2.5.0");
+  const [versao, setVersao] = useState(VERSAO_ATUAL_PLATAFORMA);
   const [markdownGerado, setMarkdownGerado] = useState(TEMPLATE_HOJE_MARKDOWN);
   const [isGerando, setIsGerando] = useState(false);
   const [isSalvando, setIsSalvando] = useState(false);

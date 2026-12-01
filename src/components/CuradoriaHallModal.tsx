@@ -50,6 +50,7 @@ export default function CuradoriaHallModal({
   const [candidatos, setCandidatos] = useState<AlunoCuradoriaItem[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  const [atualizandoStats, setAtualizandoStats] = useState(false);
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<"todos" | "pendentes" | "publicados">("todos");
   const [matriculaSelecionada, setMatriculaSelecionada] = useState<string>("");
@@ -187,6 +188,35 @@ export default function CuradoriaHallModal({
     }
   };
 
+  const handleAtualizarRetrospectiva = async () => {
+    setAtualizandoStats(true);
+    setFeedbackMsg(null);
+    try {
+      const res = await fetch("/api/hall-da-fama/stats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ano: 2026 }),
+      });
+      const json = (await res.json()) as { status?: string; mensagem?: string; erro?: string };
+      if (res.ok && json.status === "sucesso") {
+        setFeedbackMsg({
+          tipo: "sucesso",
+          texto: json.mensagem || "Retrospectiva 2026 recalculada e publicada com sucesso!",
+        });
+      } else {
+        setFeedbackMsg({
+          tipo: "erro",
+          texto: json.erro || json.mensagem || "Falha ao atualizar a retrospectiva 2026.",
+        });
+      }
+    } catch (error: unknown) {
+      const err = error instanceof Error ? error : new Error(String(error));
+      setFeedbackMsg({ tipo: "erro", texto: "Erro de rede: " + err.message });
+    } finally {
+      setAtualizandoStats(false);
+    }
+  };
+
   if (!isOpen) return null;
 
   const totalPublicados = candidatos.filter(c => c.memorial.publicadoNoHall).length;
@@ -220,7 +250,16 @@ export default function CuradoriaHallModal({
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <button
+                type="button"
+                onClick={handleAtualizarRetrospectiva}
+                disabled={atualizandoStats}
+                className="cursor-pointer px-4 py-2 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 disabled:opacity-50 text-sky-600 dark:text-sky-300 border border-sky-500/30 text-xs font-black uppercase tracking-wider transition-all active:scale-95 flex items-center gap-1.5"
+              >
+                <span>📊</span>
+                <span>{atualizandoStats ? "Recalculando..." : "Atualizar Retrospectiva 2026"}</span>
+              </button>
               <a
                 href="/hall-da-fama"
                 target="_blank"

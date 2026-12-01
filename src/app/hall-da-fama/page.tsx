@@ -9,6 +9,7 @@ import confetti from "canvas-confetti";
 import PerfilPublicoModal from "@/src/components/PerfilPublicoModal";
 import CardCompartilharModal from "@/src/components/CardCompartilharModal";
 import PftBackgroundPattern from "@/src/components/PftBackgroundPattern";
+import HallStatsSection from "@/src/components/HallStatsSection";
 import { apiAluno } from "@/src/services/api";
 import { obterInfoBadge } from "@/src/utils/badges";
 import { DadosCardStory } from "@/src/types";
@@ -703,6 +704,9 @@ export default function HallDaFamaPage() {
             </div>
           </div>
         </section>
+
+        {/* Retrospectiva & Recordes Reais da Temporada 2026 */}
+        <HallStatsSection ano={2026} />
       </div>
 
       {/* Modal de Perfil do Aluno */}

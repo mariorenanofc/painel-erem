@@ -1,6 +1,6 @@
 // Cache simples em memória para reduzir leituras no Firestore e otimizar performance
 import type { Firestore } from "firebase-admin/firestore";
-import type { AvisoTurmaBroadcast, RegrasNotificacoesConfig } from "@/src/types";
+import type { AvisoTurmaBroadcast, HallStatsTemporada, RegrasNotificacoesConfig } from "@/src/types";
 
 export const rankingCache: Record<string, { data: unknown; timestamp: number }> = {};
 export const portalCache: Record<string, { data: unknown; globalUpdateReference: number; timestamp: number }> = {};
@@ -935,4 +935,26 @@ export async function loadAvisosTurmaBroadcast(dbAdmin: Firestore): Promise<Avis
 
 export function invalidateAvisosTurmaCache() {
   avisosTurmaRamCache = null;
+}
+
+// === CACHE L1 PARA RETROSPECTIVA DO HALL DA FAMA ===
+let hallStatsRamCache: { ano: number; data: HallStatsTemporada; timestamp: number } | null = null;
+
+export function getCachedHallStats(ano: number): HallStatsTemporada | null {
+  if (
+    hallStatsRamCache &&
+    hallStatsRamCache.ano === ano &&
+    Date.now() - hallStatsRamCache.timestamp < 3600000
+  ) {
+    return hallStatsRamCache.data;
+  }
+  return null;
+}
+
+export function setCachedHallStats(ano: number, data: HallStatsTemporada) {
+  hallStatsRamCache = { ano, data, timestamp: Date.now() };
+}
+
+export function invalidateHallStatsCache() {
+  hallStatsRamCache = null;
 }

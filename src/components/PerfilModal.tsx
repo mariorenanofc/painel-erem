@@ -6,6 +6,7 @@ import { PerfilAluno, CertificadoPFT } from "@/src/types";
 import { DadosParaBadges } from "@/src/utils/badges";
 import BadgesGallery from "./BadgesGallery";
 import MemorialTab from "./MemorialTab";
+import AvatarAluno from "./AvatarAluno";
 import { useMotionConfig } from "@/src/lib/motion";
 
 interface PerfilModalProps {
@@ -92,9 +93,13 @@ export default function PerfilModal({
             &times;
           </motion.button>
 
-          <div className="w-24 h-24 bg-white/10 dark:bg-slate-900/30 rounded-3xl border-2 border-white/60 dark:border-white/10 flex items-center justify-center text-5xl shadow-lg shrink-0 backdrop-blur-sm">
-            {avatarExibicao}
-          </div>
+          <AvatarAluno
+            src={avatarAtual}
+            nome={dadosPerfil?.nome || "Estudante"}
+            sizeClass="w-24 h-24"
+            textClass="text-2xl"
+            borderClass="border-2 border-white/60 dark:border-white/15 shadow-lg"
+          />
 
           <div className="text-center md:text-left flex-1 mt-2 md:mt-0">
             <h2 className="font-display font-black text-2xl tracking-tight leading-tight">

@@ -6,6 +6,7 @@ import confetti from "canvas-confetti";
 import { calcularBadges } from "../utils/badges";
 import { Atividade, PerfilPublicoModalProps, PerfilPublico } from "../types";
 import { apiAluno } from "@/src/services/api";
+import AvatarAluno from "./AvatarAluno";
 
 export default function PerfilPublicoModal({
   matriculaAlvo,
@@ -194,16 +195,22 @@ export default function PerfilPublicoModal({
                 <div className="glass-panel w-full p-6 rounded-3xl border border-slate-200 dark:border-white/5 flex flex-col items-center text-center shadow-lg bg-white/80 dark:bg-slate-950/60 backdrop-blur-md">
                   
                   {/* Profile Large Avatar */}
-                  <div className={`w-24 h-24 md:w-28 md:h-28 bg-white/90 dark:bg-slate-900/90 rounded-2xl flex items-center justify-center text-5xl md:text-6xl shadow-md shrink-0 mb-4 transform hover:scale-105 transition-all duration-300 ${
-                    isOuro
-                      ? "border-4 border-yellow-400 shadow-[0_0_20px_rgba(234,179,8,0.4)] animate-pulse"
-                      : isPrata
-                      ? "border-4 border-slate-400 shadow-[0_0_15px_rgba(148,163,184,0.3)]"
-                      : isBronze
-                      ? "border-4 border-orange-400 shadow-[0_0_15px_rgba(249,115,22,0.3)]"
-                      : "border-2 border-slate-200 dark:border-slate-800"
-                  }`}>
-                    {avatar}
+                  <div className="mb-4 transform hover:scale-105 transition-all duration-300">
+                    <AvatarAluno
+                      src={perfil.avatar}
+                      nome={perfil.nome}
+                      sizeClass="w-24 h-24 md:w-28 md:h-28"
+                      textClass="text-2xl md:text-3xl"
+                      borderClass={
+                        isOuro
+                          ? "border-4 border-yellow-400 shadow-[0_0_20px_rgba(234,179,8,0.4)]"
+                          : isPrata
+                          ? "border-4 border-slate-400 shadow-[0_0_15px_rgba(148,163,184,0.3)]"
+                          : isBronze
+                          ? "border-4 border-orange-400 shadow-[0_0_15px_rgba(249,115,22,0.3)]"
+                          : "border-2 border-slate-200 dark:border-slate-800 shadow-md"
+                      }
+                    />
                   </div>
 
                   <h2 className="font-display font-black text-xl md:text-2xl text-slate-800 dark:text-slate-100 tracking-tight leading-tight mb-1">

@@ -5,6 +5,7 @@ import { useEffect, useState, useRef } from "react";
 import Image from "next/image";
 import PftBackgroundPattern from "@/src/components/PftBackgroundPattern";
 import HeroIsometricWorkspace3D from "@/src/components/HeroIsometricWorkspace3D";
+import AvatarAluno from "@/src/components/AvatarAluno";
 
 interface LandingPageProps {
   onLoginTutor: () => void;
@@ -998,9 +999,13 @@ export default function LandingPage({ onLoginTutor }: LandingPageProps) {
                       )}
                     </div>
                     <div className="flex items-center gap-3.5 mb-3">
-                      <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-white/10 flex items-center justify-center text-2xl shrink-0">
-                        {vet.avatarId && vet.avatarId !== "avatar-padrao" ? vet.avatarId : "👨‍💻"}
-                      </div>
+                      <AvatarAluno
+                        src={vet.avatarId}
+                        nome={vet.nome}
+                        sizeClass="w-12 h-12"
+                        textClass="text-sm"
+                        borderClass="border-slate-200 dark:border-white/10"
+                      />
                       <div className="min-w-0">
                         <h3 className="font-display font-black text-slate-900 dark:text-white text-base truncate group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
                           {vet.nome}

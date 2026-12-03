@@ -456,6 +456,7 @@ export interface PortalHeaderProps {
   matricula: string;
   nomeAluno: string;
   turma: string;
+  avatarUrl?: string;
   nomeProjeto?: string; // NOVO: Recebe o nome dinâmico da planilha
   notificacoes: Notificacao[];
   onAbrirRanking: () => void;

@@ -6,6 +6,7 @@ import { executarFechamentoCiclo, executarEstornoCiclo, verificarEFecharCiclosPe
 import { emitirNotificacaoAluno, emitirNotificacaoTurma } from "@/src/lib/notificacoesEngine";
 import { verificarIncentivoPosXp } from "@/src/lib/incentivoEngine";
 import { gerarHallStatsTemporada } from "@/src/lib/hallStatsEngine";
+import { extrairImagemUrl } from "@/src/lib/avatarUtils";
 import { Transaction, FieldValue, FieldPath, QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { cookies } from "next/headers";
 import { getRankingKeys, getDataBrasilia } from "@/src/lib/dateUtils";
@@ -635,13 +636,21 @@ export async function POST(request: Request) {
           const totalAulas = totalAulasTurmaMap[turma] ? totalAulasTurmaMap[turma].size : 0;
           const taxaPresenca = totalAulas === 0 ? 100 : Math.round((pr / totalAulas) * 100);
 
+          const memorial = (data.memorialFormatura || {}) as { fotoUrl?: unknown };
+          const avatarReal =
+            extrairImagemUrl(memorial.fotoUrl) ||
+            extrairImagemUrl(data.fotoUrl) ||
+            extrairImagemUrl(data.avatar) ||
+            extrairImagemUrl(data.avatarId) ||
+            String(data.avatarId || "avatar-padrao");
+
           listaAlunos.push({
             matricula: mat,
             nome: data.nome || `Aluno ${mat}`,
             turma: turma,
             xpTotal: Number(data.xp) || 0,
             nivel: data.nivel || "Iniciante",
-            avatar: data.avatarId || "avatar-padrao",
+            avatar: avatarReal,
             missoesFeitas: mf,
             presencas: pr,
             fichasEstrela: 0

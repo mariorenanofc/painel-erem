@@ -7,6 +7,7 @@ import { PortalHeaderProps } from "../types";
 import Tooltip from "./ui/Tooltip";
 import { useToast } from "../contexts/ToastContext";
 import PushGuiaModal, { PlataformaPushGuia } from "./PushGuiaModal";
+import AvatarAluno from "./AvatarAluno";
 
 function detectarIsIos(): boolean {
   if (typeof window === "undefined") return false;
@@ -53,6 +54,7 @@ export default function PortalHeader({
   matricula,
   nomeAluno,
   turma,
+  avatarUrl,
   nomeProjeto = "Portal Educacional",
   notificacoes,
   onAbrirRanking,
@@ -548,10 +550,13 @@ export default function PortalHeader({
               }}
               className="cursor-pointer flex items-center gap-2.5 bg-slate-100/70 dark:bg-slate-900/60 hover:bg-slate-200/70 dark:hover:bg-slate-800 border border-slate-200 dark:border-white/10 p-1.5 pr-3.5 rounded-full transition-colors text-slate-700 dark:text-white shadow-xs"
             >
-              <div className="bg-gradient-to-tr from-orange-500 to-slate-900 text-white font-black h-8 w-8 rounded-full flex items-center justify-center shadow-inner relative select-none">
-                <div className="absolute inset-0 bg-white/10 rounded-full" />
-                {primeiroNome.charAt(0)}
-              </div>
+              <AvatarAluno
+                src={avatarUrl}
+                nome={nomeAluno}
+                sizeClass="w-8 h-8"
+                textClass="text-xs"
+                borderClass="border-orange-500/40 dark:border-orange-400/40"
+              />
               <div className="hidden sm:block text-left">
                 <p className="text-xs font-black leading-tight text-slate-800 dark:text-white">
                   {primeiroNome}
@@ -576,10 +581,13 @@ export default function PortalHeader({
                 >
                   {/* CABEÇALHO DO POPOVER COM IDENTIDADE DO ALUNO */}
                   <div className="p-4 bg-gradient-to-br from-orange-50/80 via-amber-50/30 to-white dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 border-b border-slate-200 dark:border-white/10 flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-orange-500 to-slate-900 text-white font-black flex items-center justify-center text-xl shadow-inner shrink-0 relative">
-                      <div className="absolute inset-0 bg-white/10 rounded-2xl" />
-                      {primeiroNome.charAt(0)}
-                    </div>
+                    <AvatarAluno
+                      src={avatarUrl}
+                      nome={nomeAluno}
+                      sizeClass="w-12 h-12"
+                      textClass="text-base"
+                      borderClass="border-orange-500/40 dark:border-orange-400/40"
+                    />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-black text-slate-800 dark:text-white truncate leading-tight">
                         {nomeAluno}

@@ -1028,6 +1028,7 @@ export default function PortalDashboard() {
           matricula={aluno.matricula}
           nomeAluno={aluno.nome}
           turma={aluno.turma}
+          avatarUrl={avatarSistema}
           nomeProjeto={nomeProjeto}
           notificacoes={notificacoes}
           onAbrirRanking={() => setRankingAberto(true)}

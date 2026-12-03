@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { DadosAluno, AlunoRanking } from "../types";
 import PerfilPublicoModal from "./PerfilPublicoModal";
 import { apiTutor } from "@/src/services/api";
+import AvatarAluno from "./AvatarAluno";
 
 interface AlunoRankingComAvatar extends AlunoRanking {
   avatar?: string;
@@ -222,11 +223,6 @@ export default function RankingModal({ aluno, onClose }: RankingModalProps) {
                         styleNome = "text-indigo-900 dark:text-indigo-400";
                       }
 
-                      const avatarExibicao =
-                        userRank.avatar && userRank.avatar !== "avatar-padrao"
-                          ? userRank.avatar
-                          : "👨‍💻";
-
                       return (
                         <motion.div
                           initial={{ opacity: 0, y: 12 }}
@@ -241,9 +237,13 @@ export default function RankingModal({ aluno, onClose }: RankingModalProps) {
                             <div className="w-6 text-center font-black text-slate-400 dark:text-slate-500 text-sm md:text-base">
                               {medalha || `${userRank.posicao}º`}
                             </div>
-                            <div className="w-10 h-10 md:w-11 md:h-11 bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl flex items-center justify-center text-2xl shadow-sm">
-                              {avatarExibicao}
-                            </div>
+                            <AvatarAluno
+                              src={userRank.avatar}
+                              nome={userRank.nome}
+                              sizeClass="w-10 h-10 md:w-11 md:h-11"
+                              textClass="text-xs md:text-sm"
+                              borderClass="border-slate-200 dark:border-slate-700"
+                            />
                           </div>
 
                           {/* Student Details */}

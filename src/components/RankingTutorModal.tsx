@@ -6,6 +6,7 @@ import { AlunoRankingTutor } from "../types";
 import PerfilPublicoModal from "./PerfilPublicoModal";
 import ThreeInteractiveBg from "./ThreeInteractiveBg";
 import { useMotionConfig } from "../lib/motion";
+import AvatarAluno from "./AvatarAluno";
 
 interface AlunoRankingComAvatar extends AlunoRankingTutor {
   avatar?: string;
@@ -183,8 +184,14 @@ export default function RankingTutorModal({
                     onClick={() => setPerfilAlvo(podio[1].matricula)}
                     className="w-1/3 flex flex-col items-center cursor-pointer group"
                   >
-                    <div className="bg-white dark:bg-slate-800 w-12 h-12 rounded-full flex items-center justify-center text-3xl shadow-lg z-10 -mb-6 border-4 border-slate-300 dark:border-slate-600 relative transition-colors">
-                      {getAvatar(podio[1].avatar)}
+                    <div className="relative z-10 -mb-6">
+                      <AvatarAluno
+                        src={podio[1].avatar}
+                        nome={podio[1].nome}
+                        sizeClass="w-12 h-12"
+                        textClass="text-sm"
+                        borderClass="border-4 border-slate-300 dark:border-slate-600 shadow-lg"
+                      />
                       <div className="absolute -bottom-1 -right-1 bg-slate-500 text-white text-[9px] font-black w-5 h-5 rounded-full flex items-center justify-center border border-white dark:border-slate-900">
                         2
                       </div>
@@ -209,8 +216,14 @@ export default function RankingTutorModal({
                     <div className="text-3xl mb-1 filter drop-shadow-md animate-bounce">
                       👑
                     </div>
-                    <div className="bg-white dark:bg-slate-800 w-14 h-14 rounded-full flex items-center justify-center text-4xl shadow-xl z-10 -mb-7 border-4 border-amber-400 dark:border-amber-500 relative transition-colors">
-                      {getAvatar(podio[0].avatar)}
+                    <div className="relative z-10 -mb-7">
+                      <AvatarAluno
+                        src={podio[0].avatar}
+                        nome={podio[0].nome}
+                        sizeClass="w-14 h-14"
+                        textClass="text-base"
+                        borderClass="border-4 border-amber-400 dark:border-amber-500 shadow-xl"
+                      />
                       <div className="absolute -bottom-1 -right-1 bg-amber-500 text-amber-950 text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center border border-white dark:border-slate-900">
                         1
                       </div>
@@ -232,8 +245,14 @@ export default function RankingTutorModal({
                     onClick={() => setPerfilAlvo(podio[2].matricula)}
                     className="w-1/3 flex flex-col items-center cursor-pointer group"
                   >
-                    <div className="bg-white dark:bg-slate-800 w-12 h-12 rounded-full flex items-center justify-center text-3xl shadow-lg z-10 -mb-6 border-4 border-orange-300 dark:border-orange-500 relative transition-colors">
-                      {getAvatar(podio[2].avatar)}
+                    <div className="relative z-10 -mb-6">
+                      <AvatarAluno
+                        src={podio[2].avatar}
+                        nome={podio[2].nome}
+                        sizeClass="w-12 h-12"
+                        textClass="text-sm"
+                        borderClass="border-4 border-orange-300 dark:border-orange-500 shadow-lg"
+                      />
                       <div className="absolute -bottom-1 -right-1 bg-orange-400 text-white text-[9px] font-black w-5 h-5 rounded-full flex items-center justify-center border border-white dark:border-slate-900">
                         3
                       </div>
@@ -303,9 +322,13 @@ export default function RankingTutorModal({
 
                         <td className="p-3">
                           <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-lg shrink-0 shadow-sm transition-colors">
-                              {getAvatar(aluno.avatar)}
-                            </div>
+                            <AvatarAluno
+                              src={aluno.avatar}
+                              nome={aluno.nome}
+                              sizeClass="w-8 h-8"
+                              textClass="text-[11px]"
+                              borderClass="border-slate-200 dark:border-slate-800"
+                            />
                             <div>
                               <p className="font-bold text-slate-800 dark:text-slate-200 leading-tight transition-colors">
                                 {aluno.nome}

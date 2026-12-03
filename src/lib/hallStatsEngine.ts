@@ -233,14 +233,16 @@ export async function gerarHallStatsTemporada(ano = new Date().getFullYear()): P
   // 5. Assiduidade no Pódio (Top 10 dos ciclos semanais/mensais)
   ciclosSnap.forEach((doc) => {
     const d = doc.data() as Record<string, unknown>;
-    if (d.status === "ESTORNADO") return;
+    if (String(d.status || "").toUpperCase() === "ESTORNADO") return;
     const chave = String(d.chave || doc.id);
     if (!chave.includes(String(ano))) return;
 
-    const top10List = Array.isArray(d.top10)
-      ? (d.top10 as Array<{ matricula?: string }>)
-      : [];
-    top10List.forEach((entry) => {
+    const listaPodio = Array.isArray(d.premiados)
+      ? (d.premiados as Array<{ matricula?: string }>)
+      : Array.isArray(d.top10)
+        ? (d.top10 as Array<{ matricula?: string }>)
+        : [];
+    listaPodio.forEach((entry) => {
       const mat = String(entry.matricula || "").trim();
       const item = mapa.get(mat);
       if (item) item.podiosCiclo++;

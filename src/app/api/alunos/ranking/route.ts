@@ -11,6 +11,7 @@ import {
 import { getRankingKeys } from "@/src/lib/dateUtils";
 import { verificarEFecharCiclosPendentes } from "@/src/lib/ciclosEngine";
 import { QueryDocumentSnapshot } from "firebase-admin/firestore";
+import { extrairImagemUrl } from "@/src/lib/avatarUtils";
 
 const CONTA_MESTRE = "1234567";
 
@@ -52,12 +53,19 @@ export async function GET(request: Request) {
       alunosAtivos = [];
       alunosSnap.forEach((doc: QueryDocumentSnapshot) => {
         const data = doc.data();
+        const memorial = (data.memorialFormatura || {}) as { fotoUrl?: unknown };
+        const avatarReal =
+          extrairImagemUrl(memorial.fotoUrl) ||
+          extrairImagemUrl(data.fotoUrl) ||
+          extrairImagemUrl(data.avatar) ||
+          extrairImagemUrl(data.avatarId) ||
+          String(data.avatarId || "avatar-padrao");
         alunosAtivos!.push({
           matricula: doc.id,
           nome: data.nome || `Aluno ${doc.id}`,
           turma: data.turmaTrilha || data.turma || "",
           nivel: data.nivel || "Iniciante",
-          avatarId: data.avatarId || "avatar-padrao",
+          avatarId: avatarReal,
           xp: Number(data.xp) || 0,
           lastUpdated: Number(data.lastUpdated) || 9999999999999
         });

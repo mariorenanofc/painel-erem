@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
+import { extrairImagemUrl } from "@/src/lib/avatarUtils";
 import { dbAdmin } from "@/src/lib/firebaseAdmin";
 import { QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { getCachedPortal, setCachedPortal, loadFirestoreConfiguracoes, getCachedModulos, setCachedModulos, getCachedAtividades, setCachedAtividades, getCachedClassDates, setCachedClassDates, loadFirestoreCacheAtividades, loadAvisosTurmaBroadcast } from "@/src/lib/cache";
@@ -162,7 +163,13 @@ export async function GET(request: Request) {
       nomeAluno: aluno.nome || "",
       xpTotal: aluno.xp || 0,
       nivel: "Iniciante",
-      avatar: aluno.avatarId || "avatar-padrao",
+      avatar:
+        extrairImagemUrl((aluno as { memorialFormatura?: { fotoUrl?: unknown } }).memorialFormatura?.fotoUrl) ||
+        extrairImagemUrl((aluno as { fotoUrl?: unknown }).fotoUrl) ||
+        extrairImagemUrl((aluno as { avatar?: unknown }).avatar) ||
+        extrairImagemUrl(aluno.avatarId) ||
+        aluno.avatarId ||
+        "avatar-padrao",
       totalCurtidas: aluno.likes || 0,
       ofensivaDias: 0,
       whatsapp: { confirmado: aluno.whatsappConfirmado === true, link: "" },

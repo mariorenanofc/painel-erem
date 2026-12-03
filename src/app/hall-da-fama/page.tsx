@@ -39,6 +39,7 @@ interface Veterano {
   };
   projetosConcluidos?: number;
   totalAplausos?: number;
+  isTutorResponsavel?: boolean;
 }
 
 interface DadosSessaoAluno {
@@ -133,7 +134,11 @@ export default function HallDaFamaPage() {
   };
 
   const veteranosReais: Veterano[] = data?.status === "sucesso" && Array.isArray(data.veteranos) ? data.veteranos : [];
-  const baseVeteranos = veteranosReais;
+  const tutorResponsavel =
+    veteranosReais.find((v) => v.isTutorResponsavel || v.matricula === "1234567") || null;
+  const baseVeteranos = veteranosReais.filter(
+    (v) => !v.isTutorResponsavel && v.matricula !== "1234567"
+  );
 
   // Filtragem e busca
   const veteranosFiltrados = baseVeteranos.filter((vet) => {
@@ -344,6 +349,139 @@ export default function HallDaFamaPage() {
             </div>
           </div>
         </header>
+
+        {/* ========================================================
+            DESTAQUE INICIAL: TUTOR RESPONSÁVEL PFT
+           ======================================================== */}
+        {!isLoading && tutorResponsavel && (
+          <motion.section
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            onClick={() => setPerfilAberto(tutorResponsavel.matricula)}
+            className="group cursor-pointer relative mb-10 rounded-3xl border border-amber-300/80 dark:border-amber-400/35 bg-white/95 dark:bg-[#0b1b33]/95 dark:bg-gradient-to-br dark:from-[#0f2544] dark:via-[#0b1b33] dark:to-[#08172e] p-6 md:p-8 shadow-lg hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 overflow-hidden"
+          >
+            <div className="absolute -top-20 -right-20 w-72 h-72 bg-amber-400/10 rounded-full blur-3xl pointer-events-none" />
+
+            <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-5 min-w-0">
+                <div className="relative shrink-0 self-start sm:self-auto">
+                  <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-amber-400 via-orange-400 to-indigo-400 blur-md opacity-70 group-hover:scale-110 transition-transform" />
+                  <img
+                    src={tutorResponsavel.avatar}
+                    alt={tutorResponsavel.nome}
+                    onError={(e) => {
+                      e.currentTarget.src = `https://api.dicebear.com/9.x/bottts/svg?seed=${tutorResponsavel.matricula}`;
+                    }}
+                    className="relative w-20 h-20 md:w-24 md:h-24 rounded-full object-cover border-2 border-amber-400 bg-slate-900 shadow-lg"
+                  />
+                </div>
+
+                <div className="space-y-2 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 text-[10px] font-black uppercase tracking-wider shadow-sm">
+                      <span>🛡️</span> Tutor Responsável
+                    </span>
+                    {tutorResponsavel.destaque && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold uppercase tracking-wider">
+                        <span>✨</span> {tutorResponsavel.destaque}
+                      </span>
+                    )}
+                  </div>
+
+                  <div>
+                    <h2 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                      {tutorResponsavel.nome}
+                    </h2>
+                    <p className="text-xs md:text-sm font-bold text-amber-700 dark:text-amber-300">
+                      {tutorResponsavel.especialidade || "Tutor Responsável & Mentor Tech"}
+                    </p>
+                  </div>
+
+                  {tutorResponsavel.fraseFormatura && (
+                    <p className="text-xs md:text-sm text-slate-600 dark:text-slate-300 italic max-w-2xl leading-relaxed">
+                      &ldquo;{tutorResponsavel.fraseFormatura}&rdquo;
+                    </p>
+                  )}
+
+                  {tutorResponsavel.techStack && tutorResponsavel.techStack.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      {tutorResponsavel.techStack.map((tech) => (
+                        <span
+                          key={tech}
+                          className="px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 text-[10px] font-bold text-slate-700 dark:text-slate-200"
+                        >
+                          {tech}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end justify-between gap-4 shrink-0 border-t lg:border-t-0 lg:border-l border-slate-200/80 dark:border-white/10 pt-4 lg:pt-0 lg:pl-6">
+                {tutorResponsavel.projetoDestaque?.titulo && (
+                  <div className="lg:text-right">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                      Projeto em Destaque
+                    </span>
+                    <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                      🚀 {tutorResponsavel.projetoDestaque.titulo}
+                    </span>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2">
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const totalAplausosTutor =
+                        aplausosMap[tutorResponsavel.matricula] !== undefined
+                          ? aplausosMap[tutorResponsavel.matricula]
+                          : (tutorResponsavel.totalAplausos ?? 0);
+                      setFormandoCompartilhar({
+                        matricula: tutorResponsavel.matricula,
+                        nome: tutorResponsavel.nome,
+                        avatar: tutorResponsavel.avatar,
+                        anoFormacao: tutorResponsavel.anoFormacao,
+                        xpFinal: tutorResponsavel.xpFinal,
+                        nivelFinal: "Tutor Responsável",
+                        especialidade: tutorResponsavel.especialidade,
+                        seloHonorifico: tutorResponsavel.destaque,
+                        fraseFormatura: tutorResponsavel.fraseFormatura,
+                        techStack: tutorResponsavel.techStack,
+                        projetosConcluidos: tutorResponsavel.projetosConcluidos,
+                        totalAplausos: totalAplausosTutor,
+                      });
+                    }}
+                    className="cursor-pointer px-3 py-2 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold transition-all border border-slate-200 dark:border-white/10 shadow-xs flex items-center gap-1.5 active:scale-95"
+                    title="Gerar Card para Story"
+                  >
+                    <span>📸</span>
+                    <span className="text-[10px] font-black uppercase tracking-wider">Story</span>
+                  </motion.button>
+
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    disabled={aplaudindoMatricula === tutorResponsavel.matricula}
+                    onClick={(e) => handleAplaudir(tutorResponsavel.matricula, e)}
+                    className="cursor-pointer px-4 py-2 bg-gradient-to-r from-amber-500 to-yellow-400 hover:brightness-110 text-slate-950 rounded-xl text-xs font-black flex items-center gap-1.5 shadow-[0_0_15px_rgba(251,191,36,0.3)] transition-all disabled:opacity-50 active:scale-95"
+                    title={estaConectado ? "Aplaudir o Tutor Responsável" : "Conecte-se para aplaudir"}
+                  >
+                    <span>👏</span>
+                    <span>
+                      {aplausosMap[tutorResponsavel.matricula] !== undefined
+                        ? aplausosMap[tutorResponsavel.matricula]
+                        : (tutorResponsavel.totalAplausos ?? 0)}
+                    </span>
+                  </motion.button>
+                </div>
+              </div>
+            </div>
+          </motion.section>
+        )}
 
         {/* BARRA DE FILTROS & PESQUISA */}
         <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-10 pb-6 border-b border-slate-200/80 dark:border-white/10">

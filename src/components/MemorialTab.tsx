@@ -1,11 +1,12 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
 import { apiAluno } from "@/src/services/api";
 import { MemorialFormatura, CertificacaoTech, QuestaoTechPublica } from "@/src/types";
+import { comprimirAvatarParaWebP } from "@/src/lib/imageCompression";
 import CardCompartilharModal from "./CardCompartilharModal";
 
 interface MemorialTabProps {
@@ -46,6 +47,9 @@ export default function MemorialTab({ matricula, nomeAluno, turma, xpTotal = 0, 
   const [fraseFormatura, setFraseFormatura] = useState("");
   const [fotoUrl, setFotoUrl] = useState("");
   const [fotoCustomizadaInput, setFotoCustomizadaInput] = useState("");
+  const [compactandoFoto, setCompactandoFoto] = useState(false);
+  const [infoCompactacao, setInfoCompactacao] = useState<string | null>(null);
+  const inputArquivoRef = useRef<HTMLInputElement | null>(null);
   const [tituloProjeto, setTituloProjeto] = useState("");
   const [descricaoProjeto, setDescricaoProjeto] = useState("");
   const [linkDeploy, setLinkDeploy] = useState("");
@@ -370,10 +374,65 @@ export default function MemorialTab({ matricula, nomeAluno, turma, xpTotal = 0, 
             </div>
           </div>
 
+          {/* Opção 2: Enviar Foto do Dispositivo com Compactação WebP */}
+          <div className="rounded-xl border border-dashed border-amber-400/50 bg-amber-500/5 p-4 space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300 uppercase tracking-widest">
+                  Opção 2: Enviar foto do seu aparelho
+                </p>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                  Recorte 1:1 e compactação automática em WebP sem perder nitidez (até ~45 KB).
+                </p>
+              </div>
+              <input
+                ref={inputArquivoRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setCompactandoFoto(true);
+                  setMensagemErro(null);
+                  setInfoCompactacao(null);
+                  try {
+                    const res = await comprimirAvatarParaWebP(file);
+                    setFotoUrl(res.dataUrl);
+                    setFotoCustomizadaInput("");
+                    setInfoCompactacao(
+                      `Foto pronta (${res.width}×${res.height}): ${res.originalSizeKB} KB → ${res.sizeKB} KB`
+                    );
+                  } catch (error: unknown) {
+                    const err = error instanceof Error ? error : new Error(String(error));
+                    setMensagemErro(err.message);
+                  } finally {
+                    setCompactandoFoto(false);
+                    e.target.value = "";
+                  }
+                }}
+              />
+              <button
+                type="button"
+                disabled={compactandoFoto}
+                onClick={() => inputArquivoRef.current?.click()}
+                className="cursor-pointer px-4 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 disabled:opacity-50 text-slate-950 rounded-xl font-black text-xs transition-all active:scale-95 shrink-0 flex items-center justify-center gap-1.5 shadow-sm"
+              >
+                <span>📷</span>
+                <span>{compactandoFoto ? "Compactando..." : "Escolher Foto"}</span>
+              </button>
+            </div>
+            {infoCompactacao && (
+              <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                ✅ {infoCompactacao} — Clique em &quot;Salvar Memorial&quot; abaixo para gravar.
+              </p>
+            )}
+          </div>
+
           {/* Opção de URL Externa de Foto */}
           <div>
             <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5">
-              Opção 2: Ou insira um link direto de foto (GitHub, LinkedIn, Imgur, etc.)
+              Opção 3: Ou insira um link direto de foto (GitHub, LinkedIn, Imgur, etc.)
             </label>
             <div className="flex gap-2">
               <input

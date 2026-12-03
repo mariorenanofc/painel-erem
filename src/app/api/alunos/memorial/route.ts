@@ -197,7 +197,37 @@ export async function POST(request: Request) {
     // =========================================================================
     if (action === "salvar_memorial") {
       const fraseFormatura = typeof body.fraseFormatura === "string" ? body.fraseFormatura.trim() : (memorialExistente.fraseFormatura || "");
-      const fotoUrl = typeof body.fotoUrl === "string" && body.fotoUrl.trim() ? body.fotoUrl.trim() : memorialExistente.fotoUrl;
+      const fotoBodyRaw = typeof body.fotoUrl === "string" ? body.fotoUrl.trim() : "";
+
+      if (fotoBodyRaw) {
+        if (fotoBodyRaw.startsWith("data:")) {
+          const formatoPermitido = /^data:image\/(webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$/.test(fotoBodyRaw);
+          if (!formatoPermitido) {
+            return NextResponse.json(
+              { status: "erro", mensagem: "Formato de imagem inválido. Envie JPG, PNG ou WebP." },
+              { status: 400 }
+            );
+          }
+          if (fotoBodyRaw.length > 85000) {
+            return NextResponse.json(
+              { status: "erro", mensagem: "A imagem compactada excede o limite de 60 KB no banco." },
+              { status: 400 }
+            );
+          }
+        } else if (!/^https?:\/\/.+/i.test(fotoBodyRaw) && !fotoBodyRaw.startsWith("/")) {
+          return NextResponse.json(
+            { status: "erro", mensagem: "URL de imagem inválida. Use um link http(s):// ou envie uma foto do aparelho." },
+            { status: 400 }
+          );
+        } else if (fotoBodyRaw.length > 2048) {
+          return NextResponse.json(
+            { status: "erro", mensagem: "O link da imagem é muito longo." },
+            { status: 400 }
+          );
+        }
+      }
+
+      const fotoUrl = fotoBodyRaw || memorialExistente.fotoUrl;
       const linkedinUrl = typeof body.linkedinUrl === "string" ? body.linkedinUrl.trim() : (memorialExistente.linkedinUrl || "");
       const githubUrl = typeof body.githubUrl === "string" ? body.githubUrl.trim() : (memorialExistente.githubUrl || "");
 

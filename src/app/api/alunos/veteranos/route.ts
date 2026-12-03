@@ -28,6 +28,7 @@ interface VeteranoResposta {
   totalAplausos?: number;
   publicadoNoHall?: boolean;
   curadoriaEstrita?: boolean;
+  isTutorResponsavel?: boolean;
 }
 
 export async function GET(request: Request) {
@@ -103,18 +104,24 @@ export async function GET(request: Request) {
       // Mensagem de reflexão: apenas se o aluno tiver redigido e salvo no perfil
       const fraseFormatura = typeof memorial.fraseFormatura === "string" ? memorial.fraseFormatura.trim() : "";
 
+      const isTutorResponsavel = doc.id === "1234567";
+
       veteranos.push({
         matricula: doc.id,
-        nome: data.nome || "Formando Tech",
+        nome: data.nome || (isTutorResponsavel ? "Mário Renan" : "Formando Tech"),
         avatar: avatarFinal,
         badges: badgesBase,
         anoFormacao,
         xpFinal,
         nivelFinal,
-        especialidade: memorial.especialidadeOficial || "Desenvolvedor de Software",
+        especialidade:
+          memorial.especialidadeOficial ||
+          (isTutorResponsavel ? "Tutor Responsável & Mentor Tech" : "Desenvolvedor de Software"),
         fraseFormatura,
         techStack: techStackAprovada,
-        destaque: memorial.seloHonorifico || "Lenda da Trilha Tech",
+        destaque:
+          memorial.seloHonorifico ||
+          (isTutorResponsavel ? "Tutor Responsável • PFT" : "Lenda da Trilha Tech"),
         parecerTutor: memorial.parecerTutor || "",
         projetoDestaque: memorial.projetoDestaque,
         linkedinUrl: memorial.linkedinUrl || "",
@@ -122,7 +129,8 @@ export async function GET(request: Request) {
         projetosConcluidos: memorial.projetoDestaque?.titulo ? 1 : 0,
         totalAplausos: Number(memorial.totalAplausos) || 0,
         publicadoNoHall: true,
-        curadoriaEstrita: true
+        curadoriaEstrita: true,
+        isTutorResponsavel,
       });
     });
 

@@ -5,6 +5,7 @@ import { invalidatePortalCache, invalidateRankingCache, invalidateConfigCache, c
 import { executarFechamentoCiclo, executarEstornoCiclo, verificarEFecharCiclosPendentes } from "@/src/lib/ciclosEngine";
 import { emitirNotificacaoAluno, emitirNotificacaoTurma } from "@/src/lib/notificacoesEngine";
 import { verificarIncentivoPosXp } from "@/src/lib/incentivoEngine";
+import { gerarHallStatsTemporada } from "@/src/lib/hallStatsEngine";
 import { Transaction, FieldValue, FieldPath, QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { cookies } from "next/headers";
 import { getRankingKeys, getDataBrasilia } from "@/src/lib/dateUtils";
@@ -1339,6 +1340,9 @@ export async function POST(request: Request) {
         const anoAtual = new Date().getFullYear();
         const agoraTs = Date.now();
 
+        // Congela o snapshot oficial da Retrospectiva (Wrapped) antes da virada de ano/zeramento de XP
+        await gerarHallStatsTemporada(anoAtual);
+
         // Helper para commit seguro respeitando o limite de 500 ops/batch do Firestore
         const ops: Array<(batch: FirebaseFirestore.WriteBatch) => void> = [];
 
@@ -1354,6 +1358,7 @@ export async function POST(request: Request) {
         snapAlunos.forEach((doc: QueryDocumentSnapshot) => {
           const data = doc.data();
           const mat = doc.id;
+          if (mat === "1234567") return; // Protege a conta mestre de testes do Tutor
           const statusAtualLower = String(data.statusTrilha || "").trim().toLowerCase();
           const isAtivo = statusAtualLower === "ativo";
           const xpAtual = Number(data.xp) || 0;

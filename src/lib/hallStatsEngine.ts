@@ -26,6 +26,20 @@ interface AlunoAcumulador {
   aplausos: number;
 }
 
+function extrairImagemUrl(val: unknown): string {
+  if (typeof val !== "string") return "";
+  const s = val.trim();
+  if (
+    s.startsWith("https://") ||
+    s.startsWith("http://") ||
+    s.startsWith("data:image/") ||
+    s.startsWith("/")
+  ) {
+    return s;
+  }
+  return "";
+}
+
 function extrairTurmaNum(turmaRaw: string): "1" | "2" | "" {
   const t = turmaRaw.toLowerCase();
   if (t.includes("1º") || t.includes("1 ano") || t.includes("turma 1")) return "1";
@@ -109,10 +123,16 @@ export async function gerarHallStatsTemporada(ano = new Date().getFullYear()): P
       ? memorial.certificacoesTech.filter((c) => c.aprovado && Number(c.nota) >= 7).length
       : 0;
 
+    const avatarAluno =
+      extrairImagemUrl(memorial.fotoUrl) ||
+      extrairImagemUrl(d.fotoUrl) ||
+      extrairImagemUrl(d.avatar) ||
+      extrairImagemUrl(d.avatarId);
+
     mapa.set(mat, {
       matricula: mat,
       nome: String(d.nome || `Aluno ${mat}`),
-      avatar: String(d.avatarId || d.avatar || "🚀"),
+      avatar: avatarAluno,
       turma: turmaRaw,
       turmaNum: extrairTurmaNum(turmaRaw),
       xp: xpReal,
@@ -143,6 +163,12 @@ export async function gerarHallStatsTemporada(ano = new Date().getFullYear()): P
       const item = mapa.get(doc.id);
       if (!item) return;
       const d = doc.data() as Record<string, unknown>;
+
+      // Reflete foto do portal_views caso o aluno tenha hospedado lá e não no doc principal
+      const avatarPv = extrairImagemUrl(d.avatar) || extrairImagemUrl(d.fotoUrl);
+      if (avatarPv && !item.avatar) {
+        item.avatar = avatarPv;
+      }
 
       // Entregas válidas (Avaliado ou Aguardando)
       const entregasMap = (d.entregasMap as Record<string, { status?: string }>) || {};

@@ -29,6 +29,7 @@ Ele serve como o guia definitivo para saber:
 | **Etapa 4** | Motor Agregador da Retrospectiva (`cache/hall_stats_{ano}`) | ✅ Concluído | `src/lib/hallStatsEngine.ts` |
 | **Etapa 4** | API Pública de Consulta (`GET`) e Recálculo do Tutor (`POST`) | ✅ Concluído | `src/app/api/hall-da-fama/stats/route.ts` |
 | **Etapa 4** | Seção Visual "TrilhaTech Wrapped" & Botão de Recálculo Tutor | ✅ Concluído | `src/components/HallStatsSection.tsx` & `src/components/CuradoriaHallModal.tsx` |
+| **Etapa 4** | Destaque do Tutor Responsável & Upload de Foto WebP Comprimida | ✅ Concluído | `src/app/hall-da-fama/page.tsx` & `src/lib/imageCompression.ts` |
 
 ---
 

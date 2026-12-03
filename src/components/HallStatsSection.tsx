@@ -183,7 +183,12 @@ function getGradienteAvatar(nome: string): string {
 
 function AvatarWrapped({ src, nome }: { src: string; nome: string }) {
   const [falhou, setFalhou] = useState(false);
-  const urlValida = Boolean(src && src.trim().length > 0);
+  const s = (src || "").trim();
+  const urlValida =
+    s.startsWith("https://") ||
+    s.startsWith("http://") ||
+    s.startsWith("data:image/") ||
+    s.startsWith("/");
 
   if (!urlValida || falhou) {
     return (

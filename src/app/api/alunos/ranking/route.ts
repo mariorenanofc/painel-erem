@@ -33,7 +33,23 @@ export async function GET(request: Request) {
   verificarEFecharCiclosPendentes(dbAdmin).catch((e) => console.warn("[Ranking] Erro na checagem just-in-time:", e));
   const { searchParams } = new URL(request.url);
   const filtroTempo = String(searchParams.get("filtroTempo") || "geral").trim();
+  const anoConsulta = searchParams.get("ano") ? Number(searchParams.get("ano")) : null;
   const nocache = searchParams.get("nocache") === "true";
+
+  // 0. Se foi solicitado explicitamente um ano encerrado, verifica snapshot congelado
+  if (filtroTempo === "geral" && anoConsulta) {
+    try {
+      const snapDoc = await dbAdmin.collection("estatisticas").doc(`ranking_geral_${anoConsulta}`).get();
+      if (snapDoc.exists) {
+        const snapData = snapDoc.data() as { ranking?: RankedAluno[] };
+        if (Array.isArray(snapData?.ranking)) {
+          return NextResponse.json({ status: "sucesso", ranking: snapData.ranking, ano: anoConsulta, congelado: true });
+        }
+      }
+    } catch (e) {
+      console.warn("[Ranking] Erro ao ler snapshot anual:", e);
+    }
+  }
 
   // 1. Verificar Cache da aba solicitada
   const cachedData = nocache ? null : getCachedRanking(filtroTempo);
@@ -46,27 +62,57 @@ export async function GET(request: Request) {
   }
 
   try {
-    // 2. Carregar Alunos ativos (compartilhando cache de 60s entre as abas Geral, Mensal e Semanal)
+    // 2. Carregar Alunos ativos e veteranos (compartilhando cache de 60s entre as abas Geral, Mensal e Semanal)
+    const anoAtual = new Date().getFullYear();
     let alunosAtivos = nocache ? null : getCachedRankingAlunosAtivos();
     if (!alunosAtivos) {
-      const alunosSnap = await dbAdmin.collection("alunos").where("statusTrilha", "in", ["ativo", "Ativo"]).get();
+      const alunosSnap = await dbAdmin
+        .collection("alunos")
+        .where("statusTrilha", "in", ["ativo", "Ativo", "veterano", "Veterano"])
+        .get();
       alunosAtivos = [];
       alunosSnap.forEach((doc: QueryDocumentSnapshot) => {
         const data = doc.data();
-        const memorial = (data.memorialFormatura || {}) as { fotoUrl?: unknown };
+        const memorial = (data.memorialFormatura || {}) as {
+          fotoUrl?: unknown;
+          xpFinal?: unknown;
+          nivelFinal?: unknown;
+          anoFormacao?: unknown;
+        };
+        const historico = Array.isArray(data.historicoAnual)
+          ? (data.historicoAnual as Array<{ ano?: number; xp?: number; nivel?: string }>)
+          : [];
+        const histAno = historico.find((h) => Number(h.ano) === anoAtual);
+
+        const statusLower = String(data.statusTrilha || "").trim().toLowerCase();
+        const isVeterano = statusLower === "veterano";
+        const anoFormacao = Number(memorial.anoFormacao) || (histAno ? Number(histAno.ano) : anoAtual);
+
+        const xpGeral = isVeterano
+          ? Math.max(Number(data.xp) || 0, Number(memorial.xpFinal) || 0, Number(histAno?.xp) || 0)
+          : Number(data.xp) || 0;
+
+        const nivelGeral = isVeterano
+          ? String(memorial.nivelFinal || histAno?.nivel || data.nivel || "Iniciante")
+          : String(data.nivel || "Iniciante");
+
         const avatarReal =
           extrairImagemUrl(memorial.fotoUrl) ||
           extrairImagemUrl(data.fotoUrl) ||
           extrairImagemUrl(data.avatar) ||
           extrairImagemUrl(data.avatarId) ||
           String(data.avatarId || "avatar-padrao");
+
         alunosAtivos!.push({
           matricula: doc.id,
           nome: data.nome || `Aluno ${doc.id}`,
           turma: data.turmaTrilha || data.turma || "",
-          nivel: data.nivel || "Iniciante",
+          nivel: nivelGeral,
           avatarId: avatarReal,
-          xp: Number(data.xp) || 0,
+          xp: xpGeral,
+          isVeterano,
+          anoFormacao,
+          temHistoricoAnoAtual: Boolean(histAno),
           lastUpdated: Number(data.lastUpdated) || 9999999999999
         });
       });
@@ -77,6 +123,17 @@ export async function GET(request: Request) {
     alunosAtivos.forEach((data) => {
       const mat = String(data.matricula);
       if (mat === CONTA_MESTRE) return;
+
+      const isVeterano = Boolean(data.isVeterano);
+      const anoFormacao = Number(data.anoFormacao) || anoAtual;
+      const temHist = Boolean(data.temHistoricoAnoAtual);
+
+      // No Ranking Geral do ano corrente: inclui Ativos e Veteranos formados neste ano.
+      // Nos ciclos semanal/mensal: Veteranos só entram se tiverem pontuado no ciclo.
+      if (isVeterano) {
+        if (filtroTempo !== "geral") return;
+        if (anoFormacao !== anoAtual && !temHist) return;
+      }
 
       alunosRankMap[mat] = {
         matricula: mat,

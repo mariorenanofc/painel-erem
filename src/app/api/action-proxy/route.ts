@@ -1352,6 +1352,67 @@ export async function POST(request: Request) {
         // Congela o snapshot oficial da Retrospectiva (Wrapped) antes da virada de ano/zeramento de XP
         await gerarHallStatsTemporada(anoAtual);
 
+        // Congela também o Ranking Geral Oficial definitivo do ano (Ativos + Veteranos do ano)
+        const snapRankAno = await dbAdmin
+          .collection("alunos")
+          .where("statusTrilha", "in", ["ativo", "Ativo", "veterano", "Veterano"])
+          .get();
+
+        const listaSnapshotRanking: Array<{
+          matricula: string;
+          nome: string;
+          turma: string;
+          nivel: string;
+          avatar: string;
+          xp: number;
+          xpCalculado: number;
+          ultimoEnvio: number;
+          posicao: number;
+        }> = [];
+
+        snapRankAno.forEach((rDoc: QueryDocumentSnapshot) => {
+          const mat = rDoc.id;
+          if (mat === "1234567") return;
+          const rData = rDoc.data();
+          const mem = (rData.memorialFormatura || {}) as {
+            anoFormacao?: number;
+            xpFinal?: number;
+            nivelFinal?: string;
+            fotoUrl?: unknown;
+          };
+          const stLower = String(rData.statusTrilha || "").trim().toLowerCase();
+          const isVet = stLower === "veterano";
+          if (isVet && Number(mem.anoFormacao) && Number(mem.anoFormacao) !== anoAtual) {
+            return;
+          }
+          const xpFinalAno = isVet && Number(mem.xpFinal) > 0 ? Number(mem.xpFinal) : Number(rData.xp) || 0;
+          const nivelFinalAno = isVet ? String(mem.nivelFinal || rData.nivel || "Iniciante") : String(rData.nivel || "Iniciante");
+          const urlAvatar = extrairImagemUrl(mem.fotoUrl) || extrairImagemUrl(rData.fotoUrl) || extrairImagemUrl(rData.avatar);
+          const avatarSeguro = urlAvatar && !urlAvatar.startsWith("data:") ? urlAvatar : "avatar-padrao";
+
+          listaSnapshotRanking.push({
+            matricula: mat,
+            nome: String(rData.nome || `Aluno ${mat}`),
+            turma: String(rData.turmaTrilha || rData.turma || ""),
+            nivel: nivelFinalAno,
+            avatar: avatarSeguro,
+            xp: xpFinalAno,
+            xpCalculado: xpFinalAno,
+            ultimoEnvio: Number(rData.lastUpdated) || 9999999999999,
+            posicao: 0,
+          });
+        });
+
+        listaSnapshotRanking.sort((a, b) =>
+          b.xpCalculado !== a.xpCalculado ? b.xpCalculado - a.xpCalculado : a.ultimoEnvio - b.ultimoEnvio
+        );
+        const rankingCongelado = listaSnapshotRanking.map((item, idx) => ({ ...item, posicao: idx + 1 }));
+        await dbAdmin.collection("estatisticas").doc(`ranking_geral_${anoAtual}`).set({
+          ano: anoAtual,
+          congeladoEm: agoraTs,
+          ranking: rankingCongelado,
+        });
+
         // Helper para commit seguro respeitando o limite de 500 ops/batch do Firestore
         const ops: Array<(batch: FirebaseFirestore.WriteBatch) => void> = [];
 

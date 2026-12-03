@@ -176,7 +176,7 @@ export async function POST(request: Request) {
     const jaEraVeterano = alunoData.statusTrilha === "Veterano" && Boolean(memorialExistente.xpFinal);
     const xpCongelado = jaEraVeterano
       ? Number(memorialExistente.xpFinal)
-      : (Number(memorialExistente.xpFinal) || Number(portalData.xpTotal) || Number(alunoData.xp) || 0);
+      : Math.max(Number(alunoData.xp) || 0, Number(portalData.xpTotal) || 0);
     const nivelCongelado = jaEraVeterano
       ? String(memorialExistente.nivelFinal || "Dev Supremo")
       : String(memorialExistente.nivelFinal || portalData.nivel || "Dev Supremo");

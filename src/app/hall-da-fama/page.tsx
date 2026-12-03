@@ -10,8 +10,10 @@ import PerfilPublicoModal from "@/src/components/PerfilPublicoModal";
 import CardCompartilharModal from "@/src/components/CardCompartilharModal";
 import PftBackgroundPattern from "@/src/components/PftBackgroundPattern";
 import HallStatsSection from "@/src/components/HallStatsSection";
+import AvatarAluno from "@/src/components/AvatarAluno";
 import { apiAluno } from "@/src/services/api";
 import { obterInfoBadge } from "@/src/utils/badges";
+import { abreviarNomeLGPD } from "@/src/lib/lgpdUtils";
 import { DadosCardStory } from "@/src/types";
 
 const fetcher = (url: string) => fetch(url).then(res => res.json());
@@ -40,6 +42,7 @@ interface Veterano {
   projetosConcluidos?: number;
   totalAplausos?: number;
   isTutorResponsavel?: boolean;
+  consentimentoLGPD?: boolean;
 }
 
 interface DadosSessaoAluno {
@@ -82,9 +85,12 @@ function obterDadosAlunoConectado(): DadosSessaoAluno {
 }
 
 export default function HallDaFamaPage() {
-  const { data, isLoading, mutate } = useSWR<{ status: string; veteranos: Veterano[] }>("/api/alunos/veteranos", fetcher, {
-    revalidateOnFocus: true,
-  });
+  const [alunoConectado, setAlunoConectado] = useState<DadosSessaoAluno>({ matricula: "", nome: "" });
+  const { data, isLoading, mutate } = useSWR<{
+    status: string;
+    veteranos: Veterano[];
+    sessaoAutenticada?: boolean;
+  }>("/api/alunos/veteranos", fetcher, { revalidateOnFocus: true });
 
   const [perfilAberto, setPerfilAberto] = useState<string | null>(null);
   const [formandoCompartilhar, setFormandoCompartilhar] = useState<DadosCardStory | null>(null);
@@ -94,8 +100,8 @@ export default function HallDaFamaPage() {
   const [aplaudindoMatricula, setAplaudindoMatricula] = useState<string | null>(null);
   const [modalLoginAberto, setModalLoginAberto] = useState(false);
   const [toast, setToast] = useState<{ mensagem: string; tipo: "sucesso" | "aviso" | "info" } | null>(null);
+  const [modoLgpd, setModoLgpd] = useState(false);
 
-  const [alunoConectado, setAlunoConectado] = useState<DadosSessaoAluno>({ matricula: "", nome: "" });
   const [isDarkMode, setIsDarkMode] = useState(false);
 
   useEffect(() => {
@@ -263,6 +269,23 @@ export default function HallDaFamaPage() {
           </Link>
 
           <div className="flex items-center gap-3">
+            {/* Botão Modo Apresentação LGPD (Visível apenas para usuário conectado) */}
+            {(estaConectado || data?.sessaoAutenticada) && (
+              <button
+                type="button"
+                onClick={() => setModoLgpd((prev) => !prev)}
+                className={`cursor-pointer px-3 py-2 rounded-xl border text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5 ${
+                  modoLgpd
+                    ? "bg-emerald-500/20 border-emerald-400 text-emerald-700 dark:text-emerald-300"
+                    : "bg-slate-100 dark:bg-slate-900 border-slate-200/80 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:border-emerald-400/50"
+                }`}
+                title="Ocultar fotos e abreviar nomes para compartilhamento externo (LGPD)"
+              >
+                <span>{modoLgpd ? "🔒" : "🛡️"}</span>
+                <span className="hidden md:inline">{modoLgpd ? "LGPD Ativo" : "Modo LGPD"}</span>
+              </button>
+            )}
+
             {/* Alternador de Tema Claro / Escuro */}
             <button
               onClick={toggleTheme}
@@ -576,6 +599,9 @@ export default function HallDaFamaPage() {
                 const totalAplausos = aplausosMap[vet.matricula] !== undefined
                   ? aplausosMap[vet.matricula]
                   : (vet.totalAplausos ?? 0);
+                const lgpdAtivoCard = !(estaConectado || data?.sessaoAutenticada) || modoLgpd;
+                const nomeVetExibido = lgpdAtivoCard && !vet.consentimentoLGPD ? abreviarNomeLGPD(vet.nome) : (modoLgpd ? abreviarNomeLGPD(vet.nome) : vet.nome);
+                const avatarVetExibido = lgpdAtivoCard && !vet.consentimentoLGPD ? "" : (modoLgpd ? "" : vet.avatar);
 
                 return (
                   <motion.div
@@ -583,7 +609,13 @@ export default function HallDaFamaPage() {
                     initial={{ opacity: 0, y: 25 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: idx * 0.06 }}
-                    onClick={() => setPerfilAberto(vet.matricula)}
+                    onClick={() => {
+                      if (!estaConectado || modoLgpd || vet.matricula.startsWith("std_")) {
+                        mostrarToast("🔒 Perfil detalhado protegido pela LGPD para visitantes.", "info");
+                        return;
+                      }
+                      setPerfilAberto(vet.matricula);
+                    }}
                     className="group cursor-pointer relative bg-white/95 dark:bg-[#0e2442]/90 dark:bg-gradient-to-b dark:from-[#0e2442]/95 dark:to-[#08172e]/95 border border-slate-200/90 dark:border-white/10 hover:border-orange-500/80 dark:hover:border-orange-400/60 rounded-3xl p-6 transition-all duration-300 hover:-translate-y-1.5 shadow-md hover:shadow-xl dark:shadow-none flex flex-col justify-between overflow-hidden"
                   >
                     {/* Efeito Glow Interno */}
@@ -605,19 +637,18 @@ export default function HallDaFamaPage() {
                       <div className="flex items-center gap-4 mb-4">
                         <div className="relative">
                           <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-amber-400 to-yellow-300 blur-sm group-hover:scale-110 transition-transform opacity-75" />
-                          <img
-                            src={vet.avatar}
-                            alt={vet.nome}
-                            className="w-16 h-16 rounded-full border-2 border-amber-300 object-cover relative z-10 bg-slate-950 shadow-md"
-                            onError={(e) => {
-                              (e.target as HTMLImageElement).src = "https://api.dicebear.com/9.x/bottts/svg?seed=fallback";
-                            }}
+                          <AvatarAluno
+                            src={avatarVetExibido}
+                            nome={nomeVetExibido}
+                            sizeClass="w-16 h-16 relative z-10"
+                            textClass="text-lg"
+                            borderClass="border-2 border-amber-300 shadow-md"
                           />
                         </div>
 
                         <div className="flex-1 min-w-0">
                           <h3 className="font-display font-black text-base text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-200 transition-colors line-clamp-1 leading-snug">
-                            {vet.nome}
+                            {nomeVetExibido}
                           </h3>
                           <p className="text-xs font-bold text-amber-600 dark:text-amber-400/90 truncate mt-0.5">
                             {vet.especialidade || vet.apelido || "Desenvolvedor de Software"}
@@ -844,7 +875,23 @@ export default function HallDaFamaPage() {
         </section>
 
         {/* Retrospectiva & Recordes Reais da Temporada 2026 */}
-        <HallStatsSection ano={2026} />
+        <HallStatsSection
+          ano={2026}
+          modoLgpd={!(estaConectado || data?.sessaoAutenticada) || modoLgpd}
+        />
+
+        {/* Rodapé de Transparência & LGPD */}
+        <footer className="mt-8 pt-6 border-t border-slate-200/80 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+          <p>
+            🛡️ Dados protegidos conforme a <strong>LGPD (Lei nº 13.709/2018)</strong> para uso exclusivamente educacional.
+          </p>
+          <Link
+            href="/privacidade"
+            className="font-bold text-amber-600 dark:text-amber-300 hover:underline whitespace-nowrap"
+          >
+            Política de Privacidade &amp; LGPD →
+          </Link>
+        </footer>
       </div>
 
       {/* Modal de Perfil do Aluno */}

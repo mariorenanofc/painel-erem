@@ -34,18 +34,17 @@ export const metadata: Metadata = {
 
   // CONFIGURAÇÃO DO OPEN GRAPH
   openGraph: {
-    title: "Portal TrilhaTech | Área Restrita",
-    description: "Acesse suas missões, XP, ranking e muito mais no Portal TrilhaTech.",
+    title: "Trilha Tech | Plataforma Educacional Gamificada",
+    description:
+      "Plataforma gamificada de gestão de missões, XP, ranking e certificações da Escola de Programação Web Trilha Tech.",
     type: "website",
     url: "https://painel-erem.vercel.app",
-    images: [
-      {
-        url: "https://painel-erem.vercel.app/img-share.png?v=2",
-        width: 1200,
-        height: 630,
-        alt: "Imagem de visualização do Portal TrilhaTech",
-      },
-    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Trilha Tech | Plataforma Educacional Gamificada",
+    description:
+      "Missões, XP, ranking, duelos e certificações oficiais no Portal Trilha Tech.",
   },
 };
 

@@ -19,6 +19,7 @@ import {
   ArrowDownLeft,
 } from "lucide-react";
 import { useMotionConfig } from "@/src/lib/motion";
+import { abreviarNomeLGPD } from "@/src/lib/lgpdUtils";
 import type {
   HallRankingsPorEscopo,
   HallStatsTemporada,
@@ -211,7 +212,13 @@ function AvatarWrapped({ src, nome }: { src: string; nome: string }) {
   );
 }
 
-export default function HallStatsSection({ ano = 2026 }: { ano?: number }) {
+export default function HallStatsSection({
+  ano = 2026,
+  modoLgpd = false,
+}: {
+  ano?: number;
+  modoLgpd?: boolean;
+}) {
   const [stats, setStats] = useState<HallStatsTemporada | null>(null);
   const [carregando, setCarregando] = useState<boolean>(true);
   const [erro, setErro] = useState<string | null>(null);
@@ -476,7 +483,7 @@ export default function HallStatsSection({ ano = 2026 }: { ano?: number }) {
                 Vencedor da Rifa Anual {ano}
               </p>
               <p className="text-base md:text-lg font-extrabold text-slate-50">
-                {ganhadorRifa.nome}
+                {modoLgpd ? abreviarNomeLGPD(ganhadorRifa.nome) : ganhadorRifa.nome}
               </p>
             </div>
           </div>
@@ -571,7 +578,10 @@ export default function HallStatsSection({ ano = 2026 }: { ano?: number }) {
                     </p>
                   ) : (
                     <div className="space-y-2.5">
-                      {itens.slice(0, 3).map((item, idx) => (
+                      {itens.slice(0, 3).map((item, idx) => {
+                        const nomeExibido = modoLgpd ? abreviarNomeLGPD(item.nome) : item.nome;
+                        const avatarExibido = modoLgpd ? "" : item.avatar;
+                        return (
                         <div
                           key={`${cat.key}-${item.matricula}-${idx}`}
                           className="flex items-center justify-between gap-3 rounded-xl bg-slate-950/60 border border-slate-800/80 px-3 py-2.5"
@@ -580,10 +590,10 @@ export default function HallStatsSection({ ano = 2026 }: { ano?: number }) {
                             <span className="text-base shrink-0" aria-hidden="true">
                               {MEDALHAS[idx] ?? `${idx + 1}º`}
                             </span>
-                            <AvatarWrapped src={item.avatar} nome={item.nome} />
+                            <AvatarWrapped src={avatarExibido} nome={nomeExibido} />
                             <div className="min-w-0">
                               <p className="text-xs font-bold text-slate-100 truncate">
-                                {item.nome}
+                                {nomeExibido}
                               </p>
                               <p className="text-[11px] text-slate-400 truncate">
                                 {item.turma}
@@ -598,7 +608,8 @@ export default function HallStatsSection({ ano = 2026 }: { ano?: number }) {
                             <p className="text-[10px] text-slate-500">{cat.unidade}</p>
                           </div>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </motion.div>

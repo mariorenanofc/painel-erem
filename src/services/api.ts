@@ -169,6 +169,7 @@ export const apiAluno = {
     fotoUrl?: string;
     linkedinUrl?: string;
     githubUrl?: string;
+    consentimentoLGPD?: boolean;
     projetoDestaque?: {
       titulo: string;
       descricao: string;

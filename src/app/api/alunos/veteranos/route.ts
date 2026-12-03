@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { dbAdmin } from "@/src/lib/firebaseAdmin";
 import { getCachedVeteranos, setCachedVeteranos } from "@/src/lib/cache";
+import { abreviarNomeLGPD, mascararMatricula } from "@/src/lib/lgpdUtils";
 import { QueryDocumentSnapshot, DocumentSnapshot } from "firebase-admin/firestore";
 import { MemorialFormatura, CertificacaoTech, ProjetoConclusao } from "@/src/types";
 
@@ -29,17 +31,44 @@ interface VeteranoResposta {
   publicadoNoHall?: boolean;
   curadoriaEstrita?: boolean;
   isTutorResponsavel?: boolean;
+  consentimentoLGPD?: boolean;
+}
+
+function aplicarFiltroLGPDVeteranos(
+  lista: VeteranoResposta[],
+  isEscola: boolean
+): VeteranoResposta[] {
+  if (isEscola) return lista;
+  return lista.map((v) => {
+    if (v.isTutorResponsavel) return v;
+    const autorizou = Boolean(v.consentimentoLGPD);
+    return {
+      ...v,
+      matricula: mascararMatricula(v.matricula),
+      nome: autorizou ? v.nome : abreviarNomeLGPD(v.nome),
+      avatar: autorizou ? v.avatar : "",
+    };
+  });
 }
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const nocache = searchParams.get("nocache") === "true";
+    const cookieStore = await cookies();
+    const isTutor = cookieStore.get("tutor_session")?.value === "active";
+    const isAluno = Boolean(cookieStore.get("aluno_session")?.value?.trim());
+    const isEscola = isTutor || isAluno;
 
     if (!nocache) {
       const cached = getCachedVeteranos() as VeteranoResposta[] | null;
       if (cached && (cached.length === 0 || cached[0]?.curadoriaEstrita === true)) {
-        return NextResponse.json({ status: "sucesso", veteranos: cached, fromCache: true });
+        return NextResponse.json({
+          status: "sucesso",
+          veteranos: aplicarFiltroLGPDVeteranos(cached, isEscola),
+          sessaoAutenticada: isEscola,
+          fromCache: true,
+        });
       }
     }
 
@@ -131,12 +160,17 @@ export async function GET(request: Request) {
         publicadoNoHall: true,
         curadoriaEstrita: true,
         isTutorResponsavel,
+        consentimentoLGPD: Boolean(memorial.consentimentoLGPD),
       });
     });
 
     setCachedVeteranos(veteranos);
 
-    return NextResponse.json({ status: "sucesso", veteranos });
+    return NextResponse.json({
+      status: "sucesso",
+      veteranos: aplicarFiltroLGPDVeteranos(veteranos, isEscola),
+      sessaoAutenticada: isEscola,
+    });
   } catch (error: unknown) {
     const err = error instanceof Error ? error : new Error(String(error));
     console.error("[Veteranos API] Erro ao buscar formandos:", err.message);

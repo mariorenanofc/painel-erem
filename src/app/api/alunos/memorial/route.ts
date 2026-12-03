@@ -70,6 +70,8 @@ export async function GET(request: Request) {
       seloHonorifico: memorialSalvo.seloHonorifico || "",
       parecerTutor: memorialSalvo.parecerTutor || "",
       publicadoNoHall: Boolean(memorialSalvo.publicadoNoHall),
+      consentimentoLGPD: Boolean(memorialSalvo.consentimentoLGPD),
+      consentimentoLGPDData: memorialSalvo.consentimentoLGPDData,
       anoFormacao: memorialSalvo.anoFormacao || new Date().getFullYear(),
       xpFinal: memorialSalvo.xpFinal || Number(portalData.xpTotal) || 0,
       nivelFinal: memorialSalvo.nivelFinal || (portalData.nivel as string) || "Iniciante",
@@ -248,13 +250,25 @@ export async function POST(request: Request) {
         aprovadoPeloTutor: projetoExistente.aprovadoPeloTutor // Apenas tutor altera esta flag
       };
 
+      const consentimentoLGPD =
+        body.consentimentoLGPD !== undefined
+          ? Boolean(body.consentimentoLGPD)
+          : Boolean(memorialExistente.consentimentoLGPD);
+
       const novoMemorial: Record<string, unknown> = {
         ...memorialExistente,
         fraseFormatura,
         linkedinUrl,
         githubUrl,
-        projetoDestaque
+        projetoDestaque,
+        consentimentoLGPD,
       };
+
+      if (consentimentoLGPD) {
+        novoMemorial.consentimentoLGPDData = memorialExistente.consentimentoLGPDData || Date.now();
+      } else {
+        delete novoMemorial.consentimentoLGPDData;
+      }
 
       if (fotoUrl) {
         novoMemorial.fotoUrl = fotoUrl;

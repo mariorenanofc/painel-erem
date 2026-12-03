@@ -554,6 +554,8 @@ export interface MemorialFormatura {
   nivelFinal: string;
   totalAplausos: number;
   dataGraduacao?: number;
+  consentimentoLGPD?: boolean;
+  consentimentoLGPDData?: number;
 }
 
 // ==========================================

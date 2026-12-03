@@ -86,7 +86,7 @@ export async function POST(request: Request) {
       });
     }
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       status: "sucesso",
       mensagem: "Login realizado com sucesso!",
       aluno: {
@@ -100,6 +100,16 @@ export async function POST(request: Request) {
         xp: alunoData.xp || 0
       }
     });
+
+    response.cookies.set("aluno_session", String(alunoData.matricula || matricula), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+
+    return response;
   } catch (error: unknown) {
     const err = error instanceof Error ? error : new Error(String(error));
     console.error("[Login Aluno API Error]:", err.message);

@@ -57,6 +57,7 @@ export default function MemorialTab({ matricula, nomeAluno, turma, xpTotal = 0, 
   const [linkedinUrl, setLinkedinUrl] = useState("");
   const [githubUrl, setGithubUrl] = useState("");
   const [publicadoNoHall, setPublicadoNoHall] = useState(false);
+  const [consentimentoLGPD, setConsentimentoLGPD] = useState(false);
   const [especialidadeOficial, setEspecialidadeOficial] = useState("");
   const [seloHonorifico, setSeloHonorifico] = useState("");
   const [totalAplausos, setTotalAplausos] = useState(0);
@@ -100,6 +101,7 @@ export default function MemorialTab({ matricula, nomeAluno, turma, xpTotal = 0, 
           setLinkedinUrl(mem.linkedinUrl || "");
           setGithubUrl(mem.githubUrl || "");
           setPublicadoNoHall(Boolean(mem.publicadoNoHall));
+          setConsentimentoLGPD(Boolean(mem.consentimentoLGPD));
           setEspecialidadeOficial(mem.especialidadeOficial || "");
           setSeloHonorifico(mem.seloHonorifico || "");
           setTotalAplausos(mem.totalAplausos || 0);
@@ -151,6 +153,7 @@ export default function MemorialTab({ matricula, nomeAluno, turma, xpTotal = 0, 
         fotoUrl: fotoUrl.trim(),
         linkedinUrl: linkedinUrl.trim(),
         githubUrl: githubUrl.trim(),
+        consentimentoLGPD,
         projetoDestaque: {
           titulo: tituloProjeto.trim(),
           descricao: descricaoProjeto.trim(),
@@ -570,6 +573,36 @@ export default function MemorialTab({ matricula, nomeAluno, turma, xpTotal = 0, 
               />
             </div>
           </div>
+        </div>
+
+        {/* CONSENTIMENTO LGPD PARA VITRINE PÚBLICA */}
+        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-2">
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={consentimentoLGPD}
+              onChange={(e) => setConsentimentoLGPD(e.target.checked)}
+              className="mt-1 w-4 h-4 rounded border-slate-300 text-emerald-500 focus:ring-emerald-500 shrink-0 cursor-pointer"
+            />
+            <span className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+              <strong className="text-emerald-700 dark:text-emerald-300">
+                Autorização de Imagem e Nome (LGPD):
+              </strong>{" "}
+              Autorizo a exibição do meu nome e foto na vitrine pública do Hall da Fama para fins
+              exclusivamente educacionais (estando meus pais ou responsáveis legais cientes, caso
+              eu tenha menos de 18 anos). Sem esta marcação, visitantes externos verão apenas meu
+              nome abreviado e iniciais.{" "}
+              <a
+                href="/privacidade"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline font-bold text-amber-600 dark:text-amber-300"
+              >
+                Ler Política de Privacidade
+              </a>
+              .
+            </span>
+          </label>
         </div>
 
         {/* BOTÃO SALVAR ALTERAÇÕES GERAIS */}

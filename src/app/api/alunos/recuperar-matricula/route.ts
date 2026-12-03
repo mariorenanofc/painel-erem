@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
 import { dbAdmin } from "@/src/lib/firebaseAdmin";
+import { getAlunosAtivosSnapshot } from "@/src/lib/cache";
 
 function normalizarData(d?: string | null): string {
   if (!d) return "";
@@ -32,32 +33,40 @@ export async function POST(request: Request) {
     const nomeBuscado = String(body.nome || "").trim().toLowerCase();
     const dataNascDigitada = String(body.dataNasc || "").trim();
 
-    if (!nomeBuscado || !dataNascDigitada) {
+    if (!nomeBuscado || !dataNascDigitada || nomeBuscado.length < 6) {
       return NextResponse.json(
-        { status: "erro", mensagem: "Nome e data de nascimento são obrigatórios." },
+        { status: "erro", mensagem: "Informe seu nome (mínimo 6 letras) e data de nascimento." },
         { status: 400 }
       );
     }
 
     const dataNorm = normalizarData(dataNascDigitada);
 
-    // Consulta aos alunos ativos
-    const snap = await dbAdmin.collection("alunos").get();
+    // Usa snapshot particionado em cache (evita .collection("alunos").get() aberto e preserva cota)
+    const alunosSnapshot = (await getAlunosAtivosSnapshot(dbAdmin)) ?? [];
     let alunoEncontrado: { matricula: string; nome: string } | null = null;
 
-    snap.forEach((doc) => {
-      if (alunoEncontrado) return;
-      const data = doc.data();
-      const nomeDoc = String(data.nome || "").toLowerCase();
-      const dataDocNorm = normalizarData(data.dataNasc);
+    const palavrasBusca = nomeBuscado.split(/\s+/).filter((p) => p.length >= 2);
 
-      if (dataDocNorm === dataNorm && nomeDoc.includes(nomeBuscado)) {
+    for (const data of alunosSnapshot) {
+      const nomeDoc = String(data.nome || "").toLowerCase();
+      const dataDocNorm = normalizarData(String(data.dataNasc || ""));
+
+      if (dataDocNorm !== dataNorm) continue;
+
+      const correspondeTodasPalavras =
+        palavrasBusca.length >= 2
+          ? palavrasBusca.every((p) => nomeDoc.includes(p))
+          : nomeDoc === nomeBuscado;
+
+      if (correspondeTodasPalavras) {
         alunoEncontrado = {
-          matricula: String(data.matricula || doc.id),
+          matricula: String(data.matricula || data.id || ""),
           nome: String(data.nome || "Estudante")
         };
+        break;
       }
-    });
+    }
 
     if (alunoEncontrado) {
       return NextResponse.json({

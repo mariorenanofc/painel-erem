@@ -8,6 +8,7 @@ import {
   refreshFirestoreCacheAtividades,
   invalidateTutorAtividadesCache,
   loadRegrasCiclos,
+  loadFirestoreConfiguracoes,
   DEFAULT_REGRAS_GAMIFICACAO
 } from "@/src/lib/cache";
 import { google } from "googleapis";
@@ -49,6 +50,23 @@ const decodificarId = (idUrl: string) => {
 
 export async function POST(req: Request) {
   try {
+    // 0. Trava de Integridade: impede injeção de XP via AVA quando o Ranking Geral estiver congelado
+    const cfgGeral = (await loadFirestoreConfiguracoes(dbAdmin)) as Record<string, unknown> | null;
+    const rankingCongelado =
+      cfgGeral?.RANKING_CONGELADO === true ||
+      String(cfgGeral?.RANKING_CONGELADO || "").trim().toUpperCase() === "SIM";
+
+    if (rankingCongelado) {
+      return NextResponse.json(
+        {
+          status: "erro",
+          mensagem:
+            "🔒 Ranking Geral congelado: a injeção de XP pelo Sincronizar AVA está bloqueada após o encerramento do ciclo. Para reabrir, altere 'Congelar Ranking Geral' em Configurações > Ajustes Gerais.",
+        },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
     const filtroTurma = body.filtroTurma || "Todas";
     const filtroModulo = body.filtroModulo || "Todos";

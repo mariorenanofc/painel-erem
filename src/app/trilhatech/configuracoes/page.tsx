@@ -84,7 +84,11 @@ export default function ConfiguracoesPage() {
     LINK_MATRIZ: "",
     LINK_AJUDA: "",
     LINK_CRONOGRAMA: "",
+    DRIVE_CERTIFICADOS_FOLDER_ID: "",
+    ANO_CERTIFICADOS_ALVO: String(new Date().getFullYear()),
+    RANKING_CONGELADO: "NAO",
   });
+  const [sincronizandoCerts, setSincronizandoCerts] = useState(false);
 
   useEffect(() => {
     setMontado(true);
@@ -145,6 +149,18 @@ export default function ConfiguracoesPage() {
               dados.LINK_CRONOGRAMA ||
               dados.linkCronograma ||
               prev.LINK_CRONOGRAMA,
+            DRIVE_CERTIFICADOS_FOLDER_ID:
+              dados.DRIVE_CERTIFICADOS_FOLDER_ID ||
+              prev.DRIVE_CERTIFICADOS_FOLDER_ID,
+            ANO_CERTIFICADOS_ALVO:
+              dados.ANO_CERTIFICADOS_ALVO !== undefined
+                ? String(dados.ANO_CERTIFICADOS_ALVO)
+                : prev.ANO_CERTIFICADOS_ALVO,
+            RANKING_CONGELADO:
+              dados.RANKING_CONGELADO === true ||
+              String(dados.RANKING_CONGELADO || "").toUpperCase() === "SIM"
+                ? "SIM"
+                : "NAO",
           }));
         }
       } catch (error) {
@@ -616,6 +632,110 @@ export default function ConfiguracoesPage() {
                             onChange={(e) => handleChange("LIMITE_PIX_DIARIO", e.target.value)}
                             className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 text-slate-800 dark:text-slate-100 font-bold focus:border-blue-500 outline-none transition-all"
                           />
+                        </div>
+
+                        {/* Trava de Integridade do Ranking Geral */}
+                        <div className="md:col-span-2 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-5 space-y-4">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                              <h4 className="text-sm font-black text-slate-800 dark:text-amber-300 flex items-center gap-2">
+                                <span>🔒</span> Integridade do Ranking &amp; Certificados (Google Drive)
+                              </h4>
+                              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                                Congele o Ranking Geral após o encerramento das aulas para impedir que sincronizações do AVA injetem XP, e sincronize certificados sem alterar notas.
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                              <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2">
+                                Congelar Ranking Geral
+                              </label>
+                              <select
+                                value={configs.RANKING_CONGELADO}
+                                onChange={(e) => handleChange("RANKING_CONGELADO", e.target.value)}
+                                className="cursor-pointer w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 rounded-xl p-3.5 font-bold outline-none focus:border-amber-500"
+                              >
+                                <option value="NAO">NÃO (AVA pode pontuar)</option>
+                                <option value="SIM">SIM (Bloqueia XP do AVA)</option>
+                              </select>
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2">
+                                Pasta de Certificados (Link ou ID Drive)
+                              </label>
+                              <input
+                                type="text"
+                                value={configs.DRIVE_CERTIFICADOS_FOLDER_ID}
+                                onChange={(e) => handleChange("DRIVE_CERTIFICADOS_FOLDER_ID", e.target.value)}
+                                placeholder="https://drive.google.com/drive/folders/..."
+                                className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 text-xs text-slate-800 dark:text-slate-100 font-semibold focus:border-amber-500 outline-none"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2">
+                                Ano Letivo dos Certificados
+                              </label>
+                              <input
+                                type="number"
+                                value={configs.ANO_CERTIFICADOS_ALVO}
+                                onChange={(e) => handleChange("ANO_CERTIFICADOS_ALVO", e.target.value)}
+                                placeholder="2026"
+                                className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 text-slate-800 dark:text-slate-100 font-bold focus:border-amber-500 outline-none"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                              Lembre de clicar em <strong>Salvar Alterações</strong> acima se alterar o link ou o bloqueio.
+                            </span>
+                            <button
+                              type="button"
+                              disabled={sincronizandoCerts}
+                              onClick={async () => {
+                                setSincronizandoCerts(true);
+                                try {
+                                  const res = await fetch("/api/tutor/sincronizar-certificados", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({
+                                      folderId: configs.DRIVE_CERTIFICADOS_FOLDER_ID,
+                                      anoLetivo: Number(configs.ANO_CERTIFICADOS_ALVO) || new Date().getFullYear(),
+                                    }),
+                                  });
+                                  const json = (await res.json()) as {
+                                    status?: string;
+                                    mensagem?: string;
+                                    resumo?: { naoAssociados?: string[] };
+                                  };
+                                  if (res.ok && json.status === "sucesso") {
+                                    const pendentes = json.resumo?.naoAssociados?.length || 0;
+                                    toast(
+                                      pendentes > 0
+                                        ? `${json.mensagem} (${pendentes} PDF(s) sem correspondência exata de nome.)`
+                                        : json.mensagem || "Certificados sincronizados!",
+                                      "success",
+                                      "Certificados Sincronizados"
+                                    );
+                                  } else {
+                                    toast(json.mensagem || "Falha ao sincronizar certificados.", "error");
+                                  }
+                                } catch {
+                                  toast("Erro de conexão ao sincronizar certificados.", "error");
+                                } finally {
+                                  setSincronizandoCerts(false);
+                                }
+                              }}
+                              className="cursor-pointer px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 disabled:opacity-50 text-slate-950 font-black text-xs uppercase tracking-wider transition-all active:scale-95 flex items-center gap-2 shadow-md"
+                            >
+                              <span>🎓</span>
+                              <span>{sincronizandoCerts ? "Vasculhando Drive..." : "Sincronizar Certificados (Drive)"}</span>
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>

@@ -600,6 +600,7 @@ export interface RegrasGamificacaoConfig {
   badgesContamRanking: boolean;
   xpManualContaRanking: boolean;
   pixContaRanking: boolean;
+  rankingCongelado?: boolean;
 }
 
 export interface RegrasCiclosConfig {

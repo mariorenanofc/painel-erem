@@ -634,9 +634,8 @@ export default function ConfiguracoesPage() {
                           />
                         </div>
 
-                        {/* Trava de Integridade do Ranking & Certificados Drive */}
+                        {/* Certificados Oficiais (Google Drive) */}
                         <CertificadosDriveCard
-                          rankingCongelado={configs.RANKING_CONGELADO}
                           driveFolderId={configs.DRIVE_CERTIFICADOS_FOLDER_ID}
                           anoCertificadosAlvo={configs.ANO_CERTIFICADOS_ALVO}
                           onChangeCampo={handleChange}

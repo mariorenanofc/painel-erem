@@ -24,6 +24,7 @@ const DEFAULT_GAMIFICACAO: RegrasGamificacaoConfig = {
   badgesContamRanking: true,
   xpManualContaRanking: true,
   pixContaRanking: false,
+  rankingCongelado: false,
 };
 
 export default function AbaCiclos({ onSalvo }: AbaCiclosProps) {
@@ -832,6 +833,29 @@ export default function AbaCiclos({ onSalvo }: AbaCiclosProps) {
                   className="sr-only peer"
                 />
                 <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-indigo-600"></div>
+              </label>
+            </div>
+
+            {/* Regra 5: Congelar Ranking Geral (Ciclo Encerrado) */}
+            <div className="bg-amber-50/70 dark:bg-amber-500/10 p-4 rounded-xl border border-amber-300/80 dark:border-amber-500/30 flex items-center justify-between gap-4">
+              <div>
+                <span className="text-xs font-black text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                  <span>🔒</span> Congelar Ranking Geral (Ciclo Encerrado)
+                </span>
+                <p className="text-[10px] text-slate-600 dark:text-slate-300 mt-0.5">
+                  {gamificacao.rankingCongelado
+                    ? "🔒 Ranking travado: a sincronização do AVA está bloqueada para não injetar novos XPs."
+                    : "✅ Ranking aberto: o Sincronizar AVA pode creditar XP normalmente nas entregas."}
+                </p>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={Boolean(gamificacao.rankingCongelado)}
+                  onChange={(e) => updateGamificacao({ rankingCongelado: e.target.checked })}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-amber-500"></div>
               </label>
             </div>
           </motion.div>

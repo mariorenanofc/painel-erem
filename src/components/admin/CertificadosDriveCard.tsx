@@ -36,14 +36,12 @@ interface ResumoSyncCertificados {
 }
 
 interface CertificadosDriveCardProps {
-  rankingCongelado: string;
   driveFolderId: string;
   anoCertificadosAlvo: string;
   onChangeCampo: (campo: string, valor: string) => void;
 }
 
 export default function CertificadosDriveCard({
-  rankingCongelado,
   driveFolderId,
   anoCertificadosAlvo,
   onChangeCampo,
@@ -163,29 +161,15 @@ export default function CertificadosDriveCard({
     <div className="md:col-span-2 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-5 space-y-5">
       <div>
         <h4 className="text-sm font-black text-slate-800 dark:text-amber-300 flex items-center gap-2">
-          <span>🔒</span> Integridade do Ranking &amp; Certificados (Google Drive)
+          <span>🎓</span> Certificados Oficiais (Google Drive)
         </h4>
         <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-          Congele o Ranking Geral após o encerramento das aulas para impedir que sincronizações do AVA injetem XP, e valide/sincronize certificados do Drive sem alterar notas.
+          Valide, simule e sincronize os certificados em PDF do Google Drive para o perfil dos alunos do ano letivo escolhido, sem alterar XP ou Ranking.
         </p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div>
-          <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2">
-            Congelar Ranking Geral
-          </label>
-          <select
-            value={rankingCongelado}
-            onChange={(e) => onChangeCampo("RANKING_CONGELADO", e.target.value)}
-            className="cursor-pointer w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 rounded-xl p-3.5 font-bold outline-none focus:border-amber-500"
-          >
-            <option value="NAO">NÃO (AVA pode pontuar)</option>
-            <option value="SIM">SIM (Bloqueia XP do AVA)</option>
-          </select>
-        </div>
-
-        <div>
+        <div className="md:col-span-2">
           <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2">
             Pasta de Certificados (Link ou ID Drive)
           </label>

@@ -12,6 +12,7 @@ import {
 import { google } from "googleapis";
 import { FieldValue } from "firebase-admin/firestore";
 import { getRankingKeys } from "@/src/lib/dateUtils";
+import { turmaCorrespondeAtividade, isRankingCongelado } from "@/src/lib/turmaUtils";
 
 // Normalização de nomes para busca
 const normalizar = (texto: string) =>
@@ -51,7 +52,7 @@ const decodificarId = (idUrl: string) => {
 };
 
 interface SincronizacaoResultado {
-  status: "sucesso" | "erro";
+  status: "sucesso" | "erro" | "ignorado";
   mensagem: string;
   entregasNovas: number;
   rascunhosPublicados: number;
@@ -67,6 +68,15 @@ export async function sincronizarAvaDireto(filtros?: {
   filtroModulo?: string;
   filtroAtividadesIds?: string[];
 }): Promise<SincronizacaoResultado> {
+  if (await isRankingCongelado()) {
+    return {
+      status: "ignorado",
+      mensagem: "🔒 Ranking Geral congelado: sincronização automática do AVA bloqueada.",
+      entregasNovas: 0,
+      rascunhosPublicados: 0,
+    };
+  }
+
   const filtroTurma = filtros?.filtroTurma || "Todas";
   const filtroModulo = filtros?.filtroModulo || "Todos";
   const filtroAtividadesIds = filtros?.filtroAtividadesIds || [];
@@ -432,6 +442,10 @@ export async function sincronizarAvaDireto(filtros?: {
       }
 
       if (!alunoDb) continue;
+
+      if (!turmaCorrespondeAtividade(alunoDb.turmaTrilha || alunoDb.turma, ativ.turmaAlvo)) {
+        continue;
+      }
 
       if (!cachePortalViews[alunoDb.idDoc]) {
         const viewSnap = await dbAdmin.collection("portal_views").doc(alunoDb.idDoc).get();

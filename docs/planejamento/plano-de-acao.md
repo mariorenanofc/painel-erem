@@ -152,8 +152,35 @@ Plano estruturante para preparar o TrilhaTech para o encerramento do ciclo 2026 
   - [x] Criada API [`/api/tutor/planejamento`](file:///c:/Users/Mario%20Renan/OneDrive/Área de Trabalho/painel-erem/src/app/api/tutor/planejamento/route.ts), compilador visual determinístico [`src/lib/labTemplates.ts`](file:///c:/Users/Mario%20Renan/OneDrive/Área de Trabalho/painel-erem/src/lib/labTemplates.ts) (Mapa Mental SVG + IDE VS Code Dark+) e interface [`/trilhatech/planejamento`](file:///c:/Users/Mario%20Renan/OneDrive/Área de Trabalho/painel-erem/src/app/trilhatech/planejamento/page.tsx) com envio direto para o CodePen.
 
 - [x] **Etapa 8.9: Modo Incentivo Inteligente (Duolingo) & Cron Noturno de Justificativa de Ofensiva**
-  - [x] Criado [`src/lib/incentivoEngine.ts`](file:///c:/Users/Mario%20Renan/OneDrive/Área de Trabalho/painel-erem/src/lib/incentivoEngine.ts) para ultrapassagens no Ranking Semanal (com cooldown 1x/dia), marcos de ofensiva, alertas de patente próxima (`≤ 50 XP`) e eventos de Duelo 1v1.
-  - [x] Criado cron [`/api/cron/lembrete-ofensiva`](file:///c:/Users/Mario%20Renan/OneDrive/Área de Trabalho/painel-erem/src/app/api/cron/lembrete-ofensiva/route.ts) (20h BRT em [`vercel.json`](file:///c:/Users/Mario%20Renan/OneDrive/Área de Trabalho/painel-erem/vercel.json)) notificando alunos ausentes em dias com aula registrada para enviarem justificativa de falta antes de perderem a ofensiva.
+  - [x] Criado [`src/lib/incentivoEngine.ts`](file:///c:/Users/Mario%20Renan/OneDrive/Área%20de%20Trabalho/painel-erem/src/lib/incentivoEngine.ts) para ultrapassagens no Ranking Semanal (com cooldown 1x/dia), marcos de ofensiva, alertas de patente próxima (`≤ 50 XP`) e eventos de Duelo 1v1.
+  - [x] Criado cron [`/api/cron/lembrete-ofensiva`](file:///c:/Users/Mario%20Renan/OneDrive/Área%20de%20Trabalho/painel-erem/src/app/api/cron/lembrete-ofensiva/route.ts) (20h BRT em [`vercel.json`](file:///c:/Users/Mario%20Renan/OneDrive/Área de Trabalho/painel-erem/vercel.json)) notificando alunos ausentes em dias com aula registrada para enviarem justificativa de falta antes de perderem a ofensiva.
+
+---
+
+## 8. 🛡️ Fase 9: Blindagem de Segurança, LGPD, Integridade de Turma/XP & Virada Anual (`2026 → 2027`)
+
+Plano consolidado a partir da auditoria profunda linha a linha (Dezembro/2026), garantindo zero brechas de autenticação, conformidade estrita com a LGPD, travas contra mistura de turmas/XP e transição limpa para 2027.
+
+### 📋 Checklist de Execução
+
+- [x] **Etapa 9.1: Segurança, LGPD, Travas de Turma/XP & Blindagem 1MB**
+  - [x] Exigir cookie `tutor_session === "active"` em `GET`/`POST` de `src/app/api/tutor/memorial/curadoria/route.ts`.
+  - [x] Exigir header `Authorization: Bearer <CRON_SECRET>` (ou `tutor_session === "active"`) obrigatório em todos os 3 crons (`fechar-ciclo`, `lembrete-entregas`, `lembrete-ofensiva`).
+  - [x] Criar `POST /api/alunos/logout` para limpar o cookie `HttpOnly` `aluno_session` no logout em `src/app/portal/page.tsx`.
+  - [x] Validar `aluno_session`/`tutor_session` em `src/app/api/alunos/perfil-publico/route.ts` (removendo bypass por query param).
+  - [x] Aplicar máscara LGPD em `/api/alunos/ranking` para visitantes externos (removendo `stack` do erro) e ocultar `linkedinUrl`/`githubUrl`/`fraseFormatura`/`projetoDestaque` em `/api/alunos/veteranos` quando `!isEscola && !consentimentoLGPD`.
+  - [x] Validar `turma` do aluno vs `turmaAlvo` da atividade em `sincronizar-ava`, `avaSyncService.ts` e `enviar-missao` (via `src/lib/turmaUtils.ts`), impedindo mistura de XP entre Turma 1 e Turma 2.
+  - [x] Estender o bloqueio `rankingCongelado` para `avaSyncService.ts`, `enviar-missao`, `cron/fechar-ciclo`, `ciclosEngine.ts` e ações de ganho de XP em `action-proxy/route.ts`.
+  - [x] Impedir gravação de Base64 em `metadata/cache_alunos_geral_${i}` (`src/lib/cache.ts`) e limpar chunks excedentes antigos.
+
+- [ ] **Etapa 9.2: Integridade CQRS, Idempotência, Fuso BRT & Virada Anual (`2026 → 2027`)**
+  - [x] Corrigir `encerrar_ciclo` (`action-proxy/route.ts`) para usar `ANO_LETIVO_ATUAL`, garantir idempotência (`ULTIMO_ANO_ENCERRADO`), limpar `portal_views.entregasMap` / `extratoPix` para o novo ano e não misturar dados de 2026 no Wrapped 2027 (`hallStatsEngine.ts`).
+  - [x] Atualizar `ranking/route.ts` para usar `ANO_LETIVO_ATUAL` na virada de ano.
+  - [ ] Pendente (opcional): evitar `lastUpdated` não-XP no desempate de `ranking/route.ts` e flexibilizar filtro de `"Turma 2 - 2º Ano"` na curadoria após promoção.
+  - [x] Corrigir `ciclosEngine.ts` para gravar bônus/estorno em `portal_views.entregasMap` (em vez de `entregas`), validar `turmaCorrespondeAtividade` e sincronizar `duelos/finalizar`, `salvar-avatar` e `curtir-perfil` (sem duplicar notificação).
+  - [x] Corrigir fuso horário (`America/Sao_Paulo` via `dateUtils.ts`) no cálculo de atraso em `sincronizar-ava` e `enviar-missao` (evitando multa indevida entre 21h e 23h59 BRT).
+  - [x] Blindar idempotência em `confirmar_whatsapp`, `enviar-missao` (reler `entregaRef` na transação), `reverter_entrega`/`excluir_entrega` (`set(..., { merge: true })` em `portal_views`) e `injetar_xp_manual` (`Math.max(0, ...)`).
+  - [ ] Pendente (opcional): chunking de batch em `excluir_dia_letivo` e limite de profundidade/deduplicação em `sincronizar-certificados`.
 
 ---
 

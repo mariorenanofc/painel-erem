@@ -7,6 +7,7 @@ import { emitirNotificacaoAluno, emitirNotificacaoTurma } from "@/src/lib/notifi
 import { verificarIncentivoPosXp } from "@/src/lib/incentivoEngine";
 import { gerarHallStatsTemporada } from "@/src/lib/hallStatsEngine";
 import { extrairImagemUrl } from "@/src/lib/avatarUtils";
+import { isRankingCongelado } from "@/src/lib/turmaUtils";
 import { Transaction, FieldValue, FieldPath, QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { cookies } from "next/headers";
 import { getRankingKeys, getDataBrasilia } from "@/src/lib/dateUtils";
@@ -1345,8 +1346,16 @@ export async function POST(request: Request) {
       if (senhaFornecida !== TUTOR_PASS && payload.token !== TUTOR_PASS) {
         result = { status: "erro", mensagem: "Senha de segurança incorreta." };
       } else {
+        const cfgGeral = (await loadFirestoreConfiguracoes(dbAdmin)) as Record<string, unknown> | null;
         const formandos = Array.isArray(payload.formandos) ? (payload.formandos as string[]) : [];
-        const anoAtual = new Date().getFullYear();
+        const anoAtual = Number(cfgGeral?.ANO_LETIVO_ATUAL) || new Date().getFullYear();
+
+        if (Number(cfgGeral?.ULTIMO_ANO_ENCERRADO) === anoAtual) {
+          result = {
+            status: "erro",
+            mensagem: `O Ciclo Letivo ${anoAtual} já foi encerrado anteriormente.`,
+          };
+        } else {
         const agoraTs = Date.now();
 
         // Congela o snapshot oficial da Retrospectiva (Wrapped) antes da virada de ano/zeramento de XP
@@ -1473,6 +1482,8 @@ export async function POST(request: Request) {
                   saldoCarteira: 0,
                   nivel: "Iniciante",
                   statusTrilha: "Veterano",
+                  entregasMap: {},
+                  extratoPix: [],
                   badgesPermanentes: FieldValue.arrayUnion("perm_veterano"),
                   lastUpdated: agoraTs,
                 },
@@ -1515,6 +1526,9 @@ export async function POST(request: Request) {
                   saldoCarteira: 0,
                   nivel: "Iniciante",
                   turma: novaTurmaGeral,
+                  turmaTrilha: novaTurmaTrilha,
+                  entregasMap: {},
+                  extratoPix: [],
                   badgesResgatadas: [],
                   badgesPermanentes: FieldValue.arrayUnion("perm_pioneiro"),
                   lastUpdated: agoraTs,
@@ -1577,6 +1591,11 @@ export async function POST(request: Request) {
           { merge: true }
         );
 
+        await dbAdmin.collection("configuracoes").doc("geral").set(
+          { ULTIMO_ANO_ENCERRADO: anoAtual },
+          { merge: true }
+        );
+
         await dbAdmin.collection("configuracoes").doc("REGRAS_CICLOS").set(
           {
             semanal: { ativo: false },
@@ -1600,9 +1619,28 @@ export async function POST(request: Request) {
           status: "sucesso",
           mensagem: `Ciclo Letivo ${anoAtual} encerrado! ${totalVeteranos} veterano(s) graduado(s), ${totalPromovidos} aluno(s) promovido(s) ao 2º Ano e atividades arquivadas.`,
         };
+        }
       }
     } else if (["avaliar_entrega", "reverter_entrega", "excluir_entrega", "injetar_xp_manual", "atualizar_senha_checkin", "toggle_modo_reposicao", "salvar_configuracoes", "toggle_gabarito", "salvar_gabaritos_lote", "justificar_falta", "resgatar_badge", "resgatar_aniversario", "confirmar_whatsapp", "cadastrar_aluno", "salvar_aluno", "inscrever_trilhatech", "mudar_status_trilhatech", "atualizar_contatos_aluno", "excluir_dia_letivo", "salvar_regras_ciclos", "buscar_regras_ciclos", "fechar_ciclo_manual", "estornar_ciclo", "listar_historico_ciclos"].includes(requestAction)) {
-      // FASE 4: Bypass total da planilha para escritas lentas. 
+      const ACOES_XP_BLOQUEADAS_CONGELADO = new Set([
+        "avaliar_entrega",
+        "injetar_xp_manual",
+        "resgatar_badge",
+        "resgatar_aniversario",
+        "confirmar_whatsapp",
+        "fechar_ciclo_manual",
+      ]);
+      if (ACOES_XP_BLOQUEADAS_CONGELADO.has(String(requestAction)) && (await isRankingCongelado())) {
+        return NextResponse.json(
+          {
+            status: "erro",
+            mensagem:
+              "🔒 Ranking Geral congelado: ações de injeção de XP ou fechamento de ciclo estão bloqueadas após o encerramento. Desative em Configurações > Automação de Ciclos para reabrir.",
+          },
+          { status: 403 }
+        );
+      }
+      // FASE 4: Bypass total da planilha para escritas lentas.
       // Simula o sucesso para forçar a execução do bloco de gravação local no Firestore logo abaixo.
       result = { status: "sucesso", mensagem: "Sincronizado via Firestore nativo (Bypass)" };
     } else {
@@ -1973,9 +2011,13 @@ export async function POST(request: Request) {
             // 4. CQRS: Remover do portal_views usando FieldValue.delete()
             if (mat !== "SISTEMA" && idAtividade) {
               const portalViewRef = dbAdmin.collection("portal_views").doc(mat);
-              transaction.update(portalViewRef, {
-                [`entregasMap.${idAtividade}`]: FieldValue.delete()
-              });
+              transaction.set(
+                portalViewRef,
+                {
+                  entregasMap: { [idAtividade]: FieldValue.delete() },
+                },
+                { merge: true }
+              );
             }
           });
 
@@ -2072,9 +2114,13 @@ export async function POST(request: Request) {
             // 4. CQRS: Remover do portal_views usando FieldValue.delete()
             if (mat !== "SISTEMA" && idAtividade) {
               const portalViewRef = dbAdmin.collection("portal_views").doc(mat);
-              transaction.update(portalViewRef, {
-                [`entregasMap.${idAtividade}`]: FieldValue.delete()
-              });
+              transaction.set(
+                portalViewRef,
+                {
+                  entregasMap: { [idAtividade]: FieldValue.delete() },
+                },
+                { merge: true }
+              );
             }
           });
 
@@ -2108,7 +2154,7 @@ export async function POST(request: Request) {
               const data = alunoDoc.data();
               const currentXp = Number(data?.xp) || 0;
               transaction.update(alunoRef, {
-                xp: currentXp + xp,
+                xp: Math.max(0, currentXp + xp),
                 lastUpdated: timestamp
               });
 
@@ -2316,7 +2362,7 @@ export async function POST(request: Request) {
               const currentXp = Number(alunoDoc.data()?.xp) || 0;
               const timestamp = Date.now();
               transaction.update(alunoRef, {
-                xp: currentXp + xp,
+                xp: Math.max(0, currentXp + xp),
                 lastUpdated: timestamp
               });
               transaction.set(entregaRef, {
@@ -2484,13 +2530,16 @@ export async function POST(request: Request) {
           const alunoRef = dbAdmin.collection("alunos").doc(mat);
           const alunoDoc = await alunoRef.get();
           if (alunoDoc.exists) {
-            const currentXp = Number(alunoDoc.data()?.xp) || 0;
-            await alunoRef.update({
-              xp: currentXp + 200,
-              whatsapp: { confirmado: true }
-            });
-            invalidatePortalCache(mat);
-            invalidateRankingCache();
+            const jaConfirmado = alunoDoc.data()?.whatsapp?.confirmado === true;
+            if (!jaConfirmado) {
+              const currentXp = Number(alunoDoc.data()?.xp) || 0;
+              await alunoRef.update({
+                xp: currentXp + 200,
+                whatsapp: { confirmado: true }
+              });
+              invalidatePortalCache(mat);
+              invalidateRankingCache();
+            }
           }
         }
       }

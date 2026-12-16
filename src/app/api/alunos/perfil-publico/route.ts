@@ -19,9 +19,11 @@ export async function GET(request: Request) {
 
   const cookieStore = await cookies();
   const isTutor = cookieStore.get("tutor_session")?.value === "active";
+  const alunoSessionMat = cookieStore.get("aluno_session")?.value?.trim() || "";
   const visualizadorInvalido =
     !isTutor &&
-    (matriculaVisualizador === "anonimo" ||
+    (!alunoSessionMat ||
+      matriculaVisualizador === "anonimo" ||
       matriculaVisualizador === "visitante" ||
       matriculaVisualizador.startsWith("std_"));
 

@@ -13,7 +13,8 @@ import {
 } from "@/src/lib/cache";
 import { google } from "googleapis";
 import { FieldValue } from "firebase-admin/firestore";
-import { getRankingKeys } from "@/src/lib/dateUtils";
+import { getRankingKeys, getDataBrasilia } from "@/src/lib/dateUtils";
+import { turmaCorrespondeAtividade } from "@/src/lib/turmaUtils";
 
 // Normalização de nomes para busca
 const normalizar = (texto: string) => String(texto).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -406,14 +407,13 @@ export async function POST(req: Request) {
       if (ativ.dataLimite) {
         const strDate = String(ativ.dataLimite).trim();
         if (strDate.includes("-")) {
-          const p = strDate.split("-");
-          if (p.length === 3) dataLimObj = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+          const p = strDate.split("T")[0].split("-");
+          if (p.length === 3) dataLimObj = new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2])));
         } else if (strDate.includes("/")) {
           const p = strDate.split("/");
-          if (p.length === 3) dataLimObj = new Date(Number(p[2]), Number(p[1]) - 1, Number(p[0]));
+          if (p.length === 3) dataLimObj = new Date(Date.UTC(Number(p[2]), Number(p[1]) - 1, Number(p[0])));
         }
       }
-      if (dataLimObj) dataLimObj.setHours(0, 0, 0, 0);
 
       for (const sub of submissions) {
         const userId = sub.userId!;
@@ -445,6 +445,11 @@ export async function POST(req: Request) {
 
         if (!alunoDb) {
           logsErro.push(`⚠️ Aluno não cadastrado ou não encontrado no banco (Email: ${usr.email}, Nome: ${usr.nomeNorm})`);
+          continue;
+        }
+
+        // Trava de Integridade: nunca creditar atividade de outra turma ao estudante
+        if (!turmaCorrespondeAtividade(alunoDb.turmaTrilha || alunoDb.turma, ativ.turmaAlvo)) {
           continue;
         }
 
@@ -493,8 +498,8 @@ export async function POST(req: Request) {
             notaAdicional = " (Módulo Encerrado: 0 XP)";
           } else {
             if (dataLimObj) {
-              const dataEnvioZero = new Date(dataEntregaAVA);
-              dataEnvioZero.setHours(0, 0, 0, 0);
+              const brEnvio = getDataBrasilia(dataEntregaAVA);
+              const dataEnvioZero = new Date(Date.UTC(brEnvio.ano, brEnvio.mes - 1, brEnvio.dia));
               if (dataEnvioZero > dataLimObj) {
                 const diffTime = Math.abs(dataEnvioZero.getTime() - dataLimObj.getTime());
                 atrasoDias = Math.ceil(diffTime / (1000 * 60 * 60 * 24));

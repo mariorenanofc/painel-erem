@@ -109,6 +109,11 @@ export async function gerarHallStatsTemporada(ano = new Date().getFullYear()): P
       : [];
     const histAno = historico.find((h) => Number(h.ano) === ano);
 
+    const statusLower = String(d.statusTrilha || "").trim().toLowerCase();
+    const isVeterano = statusLower === "veterano";
+    const anoFormacao = Number(memorial.anoFormacao) || (histAno ? Number(histAno.ano) : 0);
+    if (isVeterano && anoFormacao > 0 && anoFormacao !== ano) return;
+
     const xpReal =
       Number(memorial.xpFinal) > 0
         ? Number(memorial.xpFinal)

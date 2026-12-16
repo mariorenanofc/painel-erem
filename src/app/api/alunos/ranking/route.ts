@@ -1,12 +1,15 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { dbAdmin } from "@/src/lib/firebaseAdmin";
+import { abreviarNomeLGPD, mascararMatricula } from "@/src/lib/lgpdUtils";
 import {
   getCachedRanking,
   setCachedRanking,
   getCachedRankingAlunosAtivos,
   setCachedRankingAlunosAtivos,
   loadRegrasCiclos,
+  loadFirestoreConfiguracoes,
 } from "@/src/lib/cache";
 import { getRankingKeys } from "@/src/lib/dateUtils";
 import { verificarEFecharCiclosPendentes } from "@/src/lib/ciclosEngine";
@@ -51,19 +54,41 @@ export async function GET(request: Request) {
     }
   }
 
+  const cookieStore = await cookies();
+  const isTutor = cookieStore.get("tutor_session")?.value === "active";
+  const isAluno = Boolean(cookieStore.get("aluno_session")?.value?.trim());
+  const isEscola = isTutor || isAluno;
+
+  const aplicarLgpdRanking = (resp: { status: string; ranking: RankedAluno[] }) => {
+    if (isEscola) return resp;
+    return {
+      ...resp,
+      ranking: resp.ranking.map((r) => ({
+        ...r,
+        matricula: mascararMatricula(r.matricula),
+        nome: abreviarNomeLGPD(r.nome),
+        avatar: "",
+      })),
+    };
+  };
+
   // 1. Verificar Cache da aba solicitada
   const cachedData = nocache ? null : getCachedRanking(filtroTempo);
   if (cachedData) {
-    return NextResponse.json(cachedData, {
-      headers: {
-        "Cache-Control": "no-store, max-age=0, must-revalidate"
+    return NextResponse.json(
+      aplicarLgpdRanking(cachedData as { status: string; ranking: RankedAluno[] }),
+      {
+        headers: {
+          "Cache-Control": "no-store, max-age=0, must-revalidate",
+        },
       }
-    });
+    );
   }
 
   try {
     // 2. Carregar Alunos ativos e veteranos (compartilhando cache de 60s entre as abas Geral, Mensal e Semanal)
-    const anoAtual = new Date().getFullYear();
+    const cfgGeral = (await loadFirestoreConfiguracoes(dbAdmin)) as Record<string, unknown> | null;
+    const anoAtual = Number(cfgGeral?.ANO_LETIVO_ATUAL) || new Date().getFullYear();
     let alunosAtivos = nocache ? null : getCachedRankingAlunosAtivos();
     if (!alunosAtivos) {
       const alunosSnap = await dbAdmin
@@ -216,14 +241,14 @@ export async function GET(request: Request) {
     // Salvar no Cache
     setCachedRanking(filtroTempo, finalResponse);
 
-    return NextResponse.json(finalResponse, {
+    return NextResponse.json(aplicarLgpdRanking(finalResponse), {
       headers: {
-        "Cache-Control": "s-maxage=60, stale-while-revalidate"
+        "Cache-Control": "no-store, max-age=0, must-revalidate"
       }
     });
   } catch (error: unknown) {
-    const err = error as Error & { stack?: string };
-    console.error("ERRO NO RANKING ROUTE:", err);
-    return NextResponse.json({ status: "erro", mensagem: err.message, stack: err.stack });
+    const err = error instanceof Error ? error : new Error(String(error));
+    console.error("ERRO NO RANKING ROUTE:", err.message);
+    return NextResponse.json({ status: "erro", mensagem: err.message }, { status: 500 });
   }
 }

@@ -47,6 +47,14 @@ function aplicarFiltroLGPDVeteranos(
       matricula: mascararMatricula(v.matricula),
       nome: autorizou ? v.nome : abreviarNomeLGPD(v.nome),
       avatar: autorizou ? v.avatar : "",
+      linkedinUrl: autorizou ? v.linkedinUrl : "",
+      githubUrl: autorizou ? v.githubUrl : "",
+      fraseFormatura: autorizou ? v.fraseFormatura : "",
+      projetoDestaque: autorizou
+        ? v.projetoDestaque
+        : v.projetoDestaque
+          ? { ...v.projetoDestaque, linkDeploy: "", linkGithub: "" }
+          : undefined,
     };
   });
 }
@@ -86,7 +94,7 @@ export async function GET(request: Request) {
 
     if (docs.length === 0) {
       setCachedVeteranos([]);
-      return NextResponse.json({ status: "sucesso", veteranos: [] });
+      return NextResponse.json({ status: "sucesso", veteranos: [], sessaoAutenticada: isEscola });
     }
 
     // Buscar portal_views para sincronizar badges e fotos

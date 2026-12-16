@@ -4,8 +4,9 @@ import { verificarIncentivoPosXp } from "@/src/lib/incentivoEngine";
 import { dbAdmin } from "@/src/lib/firebaseAdmin";
 import { Transaction, FieldValue } from "firebase-admin/firestore";
 import { calcularGamificacao, GamificacaoStatus } from "@/src/lib/gamificacao";
-import { getRankingKeys } from "@/src/lib/dateUtils";
+import { getRankingKeys, getDataBrasilia } from "@/src/lib/dateUtils";
 import { avaliarStatusTrilha } from "@/src/lib/statusRules";
+import { turmaCorrespondeAtividade, isRankingCongelado } from "@/src/lib/turmaUtils";
 
 const GOOGLE_API_URL = process.env.NEXT_PUBLIC_GOOGLE_API_URL
   ? process.env.NEXT_PUBLIC_GOOGLE_API_URL.replace(/^["']|["']$/g, "").trim()
@@ -25,6 +26,16 @@ export async function POST(request: Request) {
 
     if (!matricula || !idAtividade) {
       return NextResponse.json({ status: "erro", mensagem: "Parâmetros inválidos." }, { status: 400 });
+    }
+
+    if (await isRankingCongelado()) {
+      return NextResponse.json(
+        {
+          status: "erro",
+          mensagem: "🔒 Ciclo encerrado / Ranking congelado: novas entregas pontuadas estão temporariamente bloqueadas.",
+        },
+        { status: 403 }
+      );
     }
 
     const docId = `${idAtividade}-${matricula}`;
@@ -49,6 +60,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ status: "erro", mensagem: "Atividade não encontrada." });
     }
     const ativ = atividadeDoc.data()!;
+
+    if (!turmaCorrespondeAtividade(aluno.turmaTrilha || aluno.turma, ativ.turmaAlvo)) {
+      return NextResponse.json(
+        { status: "erro", mensagem: "Esta atividade não pertence à sua turma." },
+        { status: 403 }
+      );
+    }
 
     // 2. Verificar se já existe entrega
     const entregaDoc = await entregaRef.get();
@@ -133,15 +151,14 @@ export async function POST(request: Request) {
     if (dataLimiteStr) {
       if (dataLimiteStr.includes("-")) {
         const p = dataLimiteStr.split("T")[0].split("-");
-        if (p.length === 3) dataLimObj = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+        if (p.length === 3) dataLimObj = new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2])));
       } else if (dataLimiteStr.includes("/")) {
         const p = dataLimiteStr.split("/");
-        if (p.length === 3) dataLimObj = new Date(Number(p[2]), Number(p[1]) - 1, Number(p[0]));
+        if (p.length === 3) dataLimObj = new Date(Date.UTC(Number(p[2]), Number(p[1]) - 1, Number(p[0])));
       }
       if (dataLimObj) {
-        dataLimObj.setHours(0, 0, 0, 0);
-        const hoje = new Date();
-        hoje.setHours(0, 0, 0, 0);
+        const brHoje = getDataBrasilia();
+        const hoje = new Date(Date.UTC(brHoje.ano, brHoje.mes - 1, brHoje.dia));
         if (hoje > dataLimObj) {
           atrasoDias = Math.ceil(Math.abs(hoje.getTime() - dataLimObj.getTime()) / (1000 * 60 * 60 * 24));
         }
@@ -233,6 +250,13 @@ export async function POST(request: Request) {
 
     await dbAdmin.runTransaction(async (transaction: Transaction) => {
       const freshAlunoDoc = await transaction.get(alunoRef);
+      const freshEntregaDoc = await transaction.get(entregaRef);
+      if (freshEntregaDoc.exists) {
+        const stFresh = String(freshEntregaDoc.data()?.status || "");
+        if (stFresh !== "Devolvida") {
+          throw new Error("Esta missão já foi enviada anteriormente.");
+        }
+      }
       const freshAluno = freshAlunoDoc.data()!;
       const currentXp = Number(freshAluno.xp) || 0;
       const xpGasto = Number(freshAluno.xpGasto) || 0;

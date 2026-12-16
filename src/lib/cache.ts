@@ -639,6 +639,8 @@ export async function refreshAlunosAtivosSnapshot(dbAdmin: Firestore): Promise<R
 
     snap.forEach((doc) => {
       const d = doc.data();
+      const rawAvatar = String(d.avatarId || "avatar-padrao");
+      const avatarSeguroSnapshot = rawAvatar.startsWith("data:") ? "avatar-webp" : rawAvatar;
       lista.push({
         matricula: doc.id,
         nome: String(d.nome || `Aluno ${doc.id}`),
@@ -650,7 +652,7 @@ export async function refreshAlunosAtivosSnapshot(dbAdmin: Firestore): Promise<R
         xpTotal: Number(d.xp) || 0,
         xpGasto: Number(d.xpGasto) || 0,
         nivel: String(d.nivel || "Iniciante"),
-        avatarId: String(d.avatarId || "avatar-padrao"),
+        avatarId: avatarSeguroSnapshot,
         dataNasc: String(d.dataNasc || d.dataNascimento || "")
       });
     });
@@ -658,6 +660,8 @@ export async function refreshAlunosAtivosSnapshot(dbAdmin: Firestore): Promise<R
     const CHUNK_SIZE = 150;
     const totalChunks = Math.max(1, Math.ceil(lista.length / CHUNK_SIZE));
     const nowISO = new Date().toISOString();
+    const prevIndexSnap = await dbAdmin.collection("metadata").doc("cache_alunos_index").get();
+    const prevTotalChunks = prevIndexSnap.exists ? Number(prevIndexSnap.data()?.totalChunks) || 0 : 0;
 
     const promises: Promise<unknown>[] = [];
     for (let i = 0; i < totalChunks; i++) {
@@ -668,6 +672,10 @@ export async function refreshAlunosAtivosSnapshot(dbAdmin: Firestore): Promise<R
           updatedAt: nowISO
         })
       );
+    }
+
+    for (let j = totalChunks; j < prevTotalChunks; j++) {
+      promises.push(dbAdmin.collection("metadata").doc(`cache_alunos_geral_${j}`).delete());
     }
 
     promises.push(

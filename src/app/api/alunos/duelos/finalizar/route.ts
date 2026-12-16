@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { invalidatePortalCache, invalidateRankingCache } from "@/src/lib/cache";
 import { notificarEventoDuelo, verificarIncentivoPosXp } from "@/src/lib/incentivoEngine";
 import { dbAdmin } from "@/src/lib/firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
@@ -115,6 +116,10 @@ export async function POST(request: Request) {
     }
 
     await batch.commit();
+
+    invalidatePortalCache(d.desafiante.matricula);
+    invalidatePortalCache(d.desafiado.matricula);
+    invalidateRankingCache();
 
     if (!isEmpate && vencedorMatricula) {
       const oponenteNome =

@@ -1,5 +1,6 @@
 import { dbAdmin } from "@/src/lib/firebaseAdmin";
 import { loadRegrasCiclos, invalidatePortalCache, invalidateRankingCache } from "@/src/lib/cache";
+import { turmaCorrespondeAtividade, isRankingCongelado } from "@/src/lib/turmaUtils";
 import { getRankingKeys, getCicloAnteriorKeys, getOpcoesCicloSemanal, getDataBrasilia } from "@/src/lib/dateUtils";
 import { sincronizarAvaDireto } from "@/src/lib/avaSyncService";
 import { emitirNotificacaoAluno } from "@/src/lib/notificacoesEngine";
@@ -31,6 +32,13 @@ export async function executarFechamentoCiclo(
   autor: string = "automacao"
 ): Promise<{ status: "sucesso" | "aviso" | "erro"; mensagem: string; ciclo?: CicloHistoricoItem }> {
   try {
+    if (await isRankingCongelado()) {
+      return {
+        status: "aviso",
+        mensagem: "Ranking Geral congelado (Ciclo Encerrado). Fechamento de ciclo bloqueado."
+      };
+    }
+
     const dataAtual = new Date();
     let chaveFinal = chaveAlvo?.trim();
 
@@ -175,8 +183,8 @@ export async function executarFechamentoCiclo(
     };
 
     const rankingGeral = ordenarRanking(listaAlunos);
-    const rankingTurma1 = ordenarRanking(listaAlunos.filter((a) => a.turma.includes("1")));
-    const rankingTurma2 = ordenarRanking(listaAlunos.filter((a) => a.turma.includes("2")));
+    const rankingTurma1 = ordenarRanking(listaAlunos.filter((a) => turmaCorrespondeAtividade(a.turma, "Turma 1")));
+    const rankingTurma2 = ordenarRanking(listaAlunos.filter((a) => turmaCorrespondeAtividade(a.turma, "Turma 2")));
 
     // 6. Mapear premiados (Top 10 de cada turma)
     const timestampFechamento = Date.now();
@@ -242,7 +250,7 @@ export async function executarFechamentoCiclo(
       });
 
       await portalViewRef.set({
-        entregas: {
+        entregasMap: {
           [idEntrega]: {
             status: "Bônus",
             resposta: motivoTexto,
@@ -400,15 +408,17 @@ export async function executarEstornoCiclo(
       }
 
       // 3. Atualizar CQRS
-      await portalViewRef.update({
-        [`entregas.${idEntrega}`]: {
-          status: "Estornado",
-          resposta: `Premiação Estornada pelo Tutor (${cicloId})`,
-          xpGanho: 0,
-          dataEnvio: timestampEstorno,
-          feedback: "Estorno de bonificação efetuado pela coordenação."
+      await portalViewRef.set({
+        entregasMap: {
+          [idEntrega]: {
+            status: "Estornado",
+            resposta: `Premiação Estornada pelo Tutor (${cicloId})`,
+            xpGanho: 0,
+            dataEnvio: timestampEstorno,
+            feedback: "Estorno de bonificação efetuado pela coordenação."
+          }
         }
-      }).catch(() => {});
+      }, { merge: true }).catch(() => {});
 
       invalidatePortalCache(mat);
     }

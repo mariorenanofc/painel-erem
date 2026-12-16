@@ -1,4 +1,4 @@
-import { invalidatePortalCache,  } from "@/src/lib/cache";
+import { invalidatePortalCache, invalidateVeteranosCache } from "@/src/lib/cache";
 import { NextResponse } from "next/server";
 import { emitirNotificacaoAluno } from "@/src/lib/notificacoesEngine";
 import type { PushSubscriptionRecord } from "@/src/types";
@@ -71,17 +71,10 @@ export async function POST(request: Request) {
         lastUpdated: timestamp
       });
 
-      // CQRS: Atualizar portal_views
+      // CQRS: Atualizar portal_views (notificação será emitida via emitirNotificacaoAluno sem duplicar)
       const portalViewRef = dbAdmin.collection("portal_views").doc(matriculaDestinatario);
       transaction.set(portalViewRef, {
         curtidasRecebidas: FieldValue.increment(1),
-        notificacoes: FieldValue.arrayUnion({
-          id: likeId,
-          mensagem: "Alguém curtiu o seu perfil! ❤️",
-          xp: 0,
-          tempo: timestamp,
-          tipo: "LIKE"
-        })
       }, { merge: true });
     });
 
@@ -104,6 +97,7 @@ export async function POST(request: Request) {
     });
 
     invalidatePortalCache(matriculaDestinatario);
+    invalidateVeteranosCache();
 
     return NextResponse.json({ status: "sucesso", mensagem: "Perfil curtido com sucesso!" });
 

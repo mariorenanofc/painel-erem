@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { dbAdmin } from "@/src/lib/firebaseAdmin";
 import { FieldValue, QueryDocumentSnapshot, DocumentSnapshot } from "firebase-admin/firestore";
 import {
@@ -28,6 +29,10 @@ export interface AlunoCuradoriaItem {
 
 export async function GET() {
   try {
+    const cookieStore = await cookies();
+    if (cookieStore.get("tutor_session")?.value !== "active") {
+      return NextResponse.json({ status: "erro", mensagem: "Acesso negado. Faça login como Tutor." }, { status: 401 });
+    }
     // Busca alunos Veteranos e alunos da Turma 2 (2º Ano / Formandos) ou que já tenham memorial
     const [snapVeteranos, snapTurma2, snapComMemorial] = await Promise.all([
       dbAdmin.collection("alunos").where("statusTrilha", "==", "Veterano").get(),
@@ -143,6 +148,10 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const cookieStore = await cookies();
+    if (cookieStore.get("tutor_session")?.value !== "active") {
+      return NextResponse.json({ status: "erro", mensagem: "Acesso negado. Faça login como Tutor." }, { status: 401 });
+    }
     const body = await request.json();
     const matricula = String(body.matricula || "").trim();
 

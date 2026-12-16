@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { dbAdmin } from "@/src/lib/firebaseAdmin";
 import {
   getAlunosAtivosSnapshot,
@@ -19,16 +20,17 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const authHeader = request.headers.get("authorization");
-    const cronSecret =
-      process.env.CRON_SECRET ||
-      process.env.TUTOR_TOKEN_SECRET ||
-      "cron_secret_erem_2026";
+    const cronSecret = process.env.CRON_SECRET || process.env.TUTOR_TOKEN_SECRET;
+    const cookieStore = await cookies();
+    const isTutor = cookieStore.get("tutor_session")?.value === "active";
 
-    if (authHeader && authHeader !== `Bearer ${cronSecret}`) {
-      return NextResponse.json(
-        { status: "erro", mensagem: "Não autorizado." },
-        { status: 401 }
-      );
+    if (!isTutor) {
+      if (!cronSecret || !authHeader || authHeader !== `Bearer ${cronSecret}`) {
+        return NextResponse.json(
+          { status: "erro", mensagem: "Não autorizado." },
+          { status: 401 }
+        );
+      }
     }
 
     const forcar = searchParams.get("forcar") === "1";

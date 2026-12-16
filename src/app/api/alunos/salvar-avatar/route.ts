@@ -1,4 +1,4 @@
-import { invalidatePortalCache,  } from "@/src/lib/cache";
+import { invalidateAdminAlunosCache, invalidatePortalCache, invalidateRankingCache } from "@/src/lib/cache";
 import { NextResponse } from "next/server";
 const GOOGLE_API_URL = process.env.NEXT_PUBLIC_GOOGLE_API_URL;
 import { dbAdmin } from "@/src/lib/firebaseAdmin";
@@ -27,7 +27,17 @@ export async function POST(request: Request) {
       lastUpdated: now
     });
 
+    await dbAdmin.collection("portal_views").doc(String(matricula)).set(
+      {
+        avatar: avatarId,
+        lastUpdated: now,
+      },
+      { merge: true }
+    );
+
     invalidatePortalCache(matricula);
+    invalidateAdminAlunosCache();
+    invalidateRankingCache();
 
     return NextResponse.json({ status: "sucesso", mensagem: "Avatar atualizado!" });
   } catch (error: unknown) {

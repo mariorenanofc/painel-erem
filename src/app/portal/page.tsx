@@ -422,7 +422,12 @@ export default function PortalDashboard() {
     }
   };
 
-  const fazerLogout = () => {
+  const fazerLogout = async () => {
+    try {
+      await fetch("/api/alunos/logout", { method: "POST" });
+    } catch {
+      // ignora erro de rede no logout
+    }
     localStorage.removeItem("alunoLogado");
     router.push("/portal/login");
   };
